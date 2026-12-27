@@ -1,0 +1,6 @@
+{
+  "name": "Frontline Mobile Ops",
+  "description": "Java-powered 3D third-person tactical action shooter with real-time OpenGL ES 3.0 graphics, 5 multi-route maps, AI bots, progression, and LAN local multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_obsidian">#FF0B0F14</color>
+    <color name="bg_panel">#E6111821</color>
+    <color name="bg_card">#FF18222E</color>
+    <color name="bg_card_selected">#FF223447</color>
+    <color name="accent_amber">#FFFFB300</color>
+    <color name="accent_amber_dark">#FFCC8800</color>
+    <color name="accent_cyan">#FF00D4FF</color>
+    <color name="accent_green">#FF2ECC71</color>
+    <color name="accent_red">#FFFF3B5C</color>
+    <color name="text_primary">#FFF2F5F8</color>
+    <color name="text_secondary">#FFA0B0C0</color>
+    <color name="text_muted">#FF667788</color>
+    <color name="stroke_subtle">#FF2B3A4A</color>
+    <color name="stroke_active">#FFFFB300</color>
+    <color name="team_alpha">#FF2F9BFF</color>
+    <color name="team_bravo">#FFFF4757</color>
+</resources>

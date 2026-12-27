@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Frontline Ops</string>
+    <string name="game_full_title">FRONTLINE: MOBILE OPS</string>
+    <string name="game_subtitle">TACTICAL 3D SHOOTER</string>
+    <string name="action_play">PLAY</string>
+    <string name="action_multiplayer">LOCAL MP</string>
+    <string name="action_loadout">LOADOUT</string>
+    <string name="action_operators">OPERATORS</string>
+    <string name="action_profile">PROFILE</string>
+    <string name="action_missions">MISSIONS</string>
+    <string name="action_settings">SETTINGS</string>
+    <string name="action_credits">CREDITS</string>
+    <string name="action_back">BACK</string>
+    <string name="action_resume">RESUME</string>
+    <string name="action_leave">LEAVE MATCH</string>
+    <string name="action_retry">REMATCH</string>
+    <string name="action_start_match">DEPLOY</string>
+    <string name="action_create_room">CREATE ROOM</string>
+    <string name="action_refresh">SCAN LAN</string>
+    <string name="action_join_ip">JOIN BY IP</string>
+    <string name="action_ready">READY</string>
+    <string name="action_unready">NOT READY</string>
+    <string name="action_training">TRAINING</string>
+    <string name="action_tutorial">TUTORIAL</string>
+    <string name="action_claim">CLAIM</string>
+    <string name="action_save">SAVE</string>
+    <string name="action_apply">APPLY</string>
+    <string name="action_vote_next">MAP VOTE</string>
+    <string name="empty_rooms">No LAN rooms found yet.\nConnect to the same Wi-Fi or hotspot, or use Join by IP.</string>
+    <string name="credits_text">FRONTLINE: MOBILE OPS\nVersion 1.0 (Java / OpenGL ES 3.0)\n\nArchitecture: 100% Pure Java + Android XML + OpenGL ES 3.0 with ES 2.0 fallback.\nAudio: Procedurally synthesized PCM sound engine.\nTextures: Procedurally generated albedo, normal, and roughness maps.\nNetworking: Host-authoritative LAN UDP discovery, TCP reliable events, and UDP low-latency snapshots.\n\nNo internet server, cloud account, or paid service required for offline or local multiplayer play.\nAll weapons, operatives, maps, and assets are original fictional game designs created for this project.\n\nPrivacy &amp; Safety: Only local network, Wi-Fi state, and haptic permissions are used. Save data stays strictly in app-private storage.</string>
+</resources>

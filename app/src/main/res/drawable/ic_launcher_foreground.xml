@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer tactical shield emblem -->
+    <path
+        android:fillColor="#FFFFB300"
+        android:pathData="M54,22 L78,31 L78,54 C78,70 67,81 54,87 C41,81 30,70 30,54 L30,31 Z" />
+    <!-- Inner armor cut -->
+    <path
+        android:fillColor="#FF111A24"
+        android:pathData="M54,28 L72,35 L72,53 C72,66 63,75 54,80 C45,75 36,66 36,53 L36,35 Z" />
+    <!-- Tactical crosshair reticle -->
+    <path
+        android:fillColor="#FF00D4FF"
+        android:pathData="M52.5,35 H55.5 V46 H52.5 Z M52.5,60 H55.5 V71 H52.5 Z M39,51.5 H48 V54.5 H39 Z M60,51.5 H69 V54.5 H60 Z" />
+    <!-- Center reticle diamond -->
+    <path
+        android:fillColor="#FFFFB300"
+        android:pathData="M54,49 L58,53 L54,57 L50,53 Z" />
+</vector>

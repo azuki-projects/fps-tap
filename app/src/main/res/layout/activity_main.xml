@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_obsidian"
+    android:splitMotionEvents="true">
+
+    <!-- Live Real-Time 3D OpenGL ES Viewport -->
+    <android.opengl.GLSurfaceView
+        android:id="@+id/gl_surface_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Drawn 2D Tactical HUD Overlay (Crosshair, Radar, Hitmarkers, Objectives) -->
+    <com.tap.fps.ui.HudOverlayView
+        android:id="@+id/hud_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <!-- In-Match HUD Controls Container (splitMotionEvents enables walk + swipe-look + fire simultaneously) -->
+    <FrameLayout
+        android:id="@+id/hud_controls"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:splitMotionEvents="true"
+        android:visibility="gone">
+
+        <!-- Touch Look Drag Area (MUST live inside hud_controls behind buttons so Android splits multi-touch correctly!) -->
+        <View
+            android:id="@+id/look_drag_zone"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- Top Match Score Bar -->
+        <LinearLayout
+            android:id="@+id/top_score_bar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_panel"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="14dp"
+            android:paddingTop="5dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="5dp">
+
+            <TextView
+                android:id="@+id/txt_alpha_score"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0"
+                android:textColor="@color/team_alpha"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txt_match_timer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="16dp"
+                android:layout_marginRight="16dp"
+                android:text="03:00"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txt_bravo_score"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0"
+                android:textColor="@color/team_bravo"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Top-Right Cash, Shop & Pause -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/txt_net_ping"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:textColor="@color/accent_green"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/txt_match_cash"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_panel"
+                android:paddingLeft="10dp"
+                android:paddingTop="6dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="6dp"
+                android:text="$500"
+                android:textColor="@color/accent_amber"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btn_hud_shop"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_btn_primary"
+                android:contentDescription="Open In-Match Shop"
+                android:padding="11dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_shop" />
+
+            <ImageButton
+                android:id="@+id/btn_hud_pause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:contentDescription="Pause Match"
+                android:padding="11dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_pause" />
+        </LinearLayout>
+
+        <!-- Bottom-Center Vitals & Ammo Strip -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_panel"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="14dp"
+            android:paddingTop="6dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:layout_width="130dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/txt_hp_armor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="HP 100 | AR 50"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/bar_hp"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_marginTop="2dp"
+                    android:max="100"
+                    android:progress="100"
+                    android:progressTint="@color/accent_green" />
+
+                <ProgressBar
+                    android:id="@+id/bar_armor"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="2dp"
+                    android:max="100"
+                    android:progress="50"
+                    android:progressTint="@color/accent_cyan" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="28dp"
+                android:layout_marginLeft="12dp"
+                android:layout_marginRight="12dp"
+                android:background="@color/stroke_subtle" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/txt_weapon_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="KESTREL-7"
+                    android:textColor="@color/accent_amber"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_ammo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="30 / 150"
+                    android:textColor="@color/text_primary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Virtual Joystick -->
+        <com.tap.fps.controls.VirtualJoystickView
+            android:id="@+id/virtual_joystick"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="20dp"
+            android:layout_marginBottom="20dp"
+            android:contentDescription="Movement Joystick" />
+
+        <!-- Right-side Action Cluster -->
+        <FrameLayout
+            android:id="@+id/action_cluster"
+            android:layout_width="290dp"
+            android:layout_height="245dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:splitMotionEvents="true">
+
+            <com.tap.fps.controls.FireJoystickView
+                android:id="@+id/fire_joystick"
+                android:layout_width="112dp"
+                android:layout_height="112dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="8dp"
+                android:layout_marginBottom="22dp"
+                android:contentDescription="Fire and Swipe Aim" />
+
+            <ImageButton
+                android:id="@+id/btn_aim"
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="140dp"
+                android:layout_marginBottom="96dp"
+                android:background="@drawable/bg_btn_round"
+                android:contentDescription="Aim Down Sights"
+                android:padding="13dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_aim" />
+
+            <ImageButton
+                android:id="@+id/btn_jump"
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="24dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_btn_round"
+                android:contentDescription="Jump or Vault"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_jump" />
+
+            <ImageButton
+                android:id="@+id/btn_reload"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="142dp"
+                android:layout_marginBottom="18dp"
+                android:background="@drawable/bg_btn_round"
+                android:contentDescription="Reload Weapon"
+                android:padding="13dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_reload" />
+
+            <ImageButton
+                android:id="@+id/btn_crouch"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="18dp"
+                android:layout_marginBottom="18dp"
+                android:background="@drawable/bg_btn_round"
+                android:contentDescription="Toggle Crouch"
+                android:padding="11dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_crouch" />
+
+            <ImageButton
+                android:id="@+id/btn_sprint"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="30dp"
+                android:layout_marginEnd="80dp"
+                android:background="@drawable/bg_btn_round"
+                android:contentDescription="Sprint"
+                android:padding="11dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_sprint" />
+
+            <FrameLayout
+                android:id="@+id/equip_slot"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="46dp">
+
+                <ImageButton
+                    android:id="@+id/btn_equip"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:background="@drawable/bg_btn_round"
+                    android:contentDescription="Use Tactical Equipment"
+                    android:padding="12dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_hud_tac" />
+
+                <TextView
+                    android:id="@+id/txt_equip_cd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/btn_switch"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="18dp"
+                android:layout_marginBottom="82dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:contentDescription="Switch Weapon"
+                android:padding="11dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_hud_switch" />
+        </FrameLayout>
+
+        <!-- Respawn Banner -->
+        <TextView
+            android:id="@+id/txt_respawn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_panel"
+            android:paddingLeft="24dp"
+            android:paddingTop="12dp"
+            android:paddingRight="24dp"
+            android:paddingBottom="12dp"
+            android:text="RESPAWNING IN 3..."
+            android:textColor="@color/accent_red"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Dynamic Menu Overlay Layer (Splash, MainMenu, Modes, LAN, Loadout, Operators, Settings, Results, etc.) -->
+    <FrameLayout
+        android:id="@+id/menu_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</FrameLayout>

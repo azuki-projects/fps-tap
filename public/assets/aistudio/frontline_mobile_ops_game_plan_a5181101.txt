@@ -1,0 +1,374 @@
+ANDROID 3D SHOOTING GAME — FULL PROJECT PLAN
+================================================
+
+PROJECT GOAL
+------------
+Create a large, polished, third-person 3D action-shooter game for Android.
+The game must feel like a complete commercial mobile game: smooth controls,
+high-quality 3D environments, animated characters, responsive effects, menus,
+progression, bots, and working local multiplayer.
+
+NON-NEGOTIABLE TECHNOLOGY RULES
+-------------------------------
+1. Use JAVA ONLY for all application and gameplay code.
+2. Do NOT use Kotlin. Do not generate .kt files.
+3. Use Android Studio / CodeAssist-compatible Gradle project files.
+4. Use XML for Android layouts, menus, launcher resources, and drawable
+   resources where appropriate.
+5. Use a real-time 3D rendering solution compatible with Android Java.
+   Prefer a Java-accessible engine/runtime such as jMonkeyEngine for Android,
+   or a suitable OpenGL ES 3.x renderer written in Java. Choose one approach
+   and use it consistently; do not fake 3D with 2D images or WebViews.
+6. Keep gameplay logic, rendering, networking, UI, audio, and data storage
+   in separate, maintainable Java packages.
+7. Include all required Gradle configuration, assets, source files, and
+   setup instructions. No empty placeholder classes or non-working buttons.
+
+GAME IDENTITY
+-------------
+Working title: FRONTLINE: MOBILE OPS
+Genre: 3D third-person action shooter
+Orientation: Landscape gameplay with automatic device rotation.
+Camera: Third-person follow camera, with optional first-person aiming mode.
+Visual direction: Realistic environments and materials while remaining
+optimized for mid-range and low-memory Android devices.
+
+AUTO-ROTATION AND DISPLAY
+-------------------------
+- Support landscape-left and landscape-right automatically.
+- Rotate the game view when the device is turned between the two landscape
+  orientations.
+- Keep the HUD anchored to screen corners and edges during rotation.
+- Recalculate camera viewport, touch zones, safe areas, and UI scaling after
+  orientation changes.
+- Do not stretch the 3D scene or leave black/blank areas during rotation.
+- Provide an optional orientation lock in Settings.
+- Menus may support portrait only if deliberately designed; gameplay must
+  be landscape.
+
+CORE GAMEPLAY
+-------------
+- Third-person movement with walk, sprint, crouch, jump, and vault actions.
+- Responsive aiming, camera rotation, target focus, and firing controls.
+- Reloading, weapon switching, aiming, and interaction animations.
+- Health, armor, stamina, ammunition, and objective indicators.
+- Multiple match objectives: team elimination, capture points, hold zones,
+  escort a moving objective, and timed survival.
+- Match results, scoreboards, player statistics, and rewards.
+- Training range with moving targets and tutorial challenges.
+- Offline practice mode with AI-controlled opponents and teammates.
+- Adjustable match length, bot difficulty, and team size.
+
+CHARACTERS AND ANIMATION
+------------------------
+- Several original playable character designs with different outfits.
+- Character selection and cosmetic customization.
+- Full-body skeletal animation with smooth blending between movement states.
+- Idle, walk, run, sprint, crouch, jump, land, aim, reload, fire, hit-react,
+  and victory/defeat animations.
+- Footstep timing matched to animation.
+- Smooth turning and direction changes; avoid sliding when possible.
+- Facial details and optional facial animation where performance permits.
+- Character shadows and grounded foot placement.
+- Use original or properly licensed 3D models and animation assets.
+
+WEAPONS AND EQUIPMENT
+---------------------
+Use fictionalized game equipment and balanced arcade-style behavior. Do not
+copy real-world weapon specifications.
+
+- Multiple fictional weapon classes with distinct visual designs and roles.
+- Different firing styles, reload timing, recoil feel, and sound profiles.
+- Side equipment such as shields, scanners, decoys, and healing devices.
+- Cosmetic skins, attachments as visual customization, and unlockable styles.
+- Clear ammunition display and reload feedback.
+- Weapon inspection animations and pickup/drop animations.
+- Balance each item for gameplay; avoid one item dominating every mode.
+
+MAPS AND ENVIRONMENTS
+---------------------
+Build several substantial, explorable maps rather than tiny test arenas.
+
+Initial map themes:
+- Abandoned coastal town.
+- Modern industrial facility.
+- Tropical research outpost.
+- Dense urban district.
+- Mountain communications base.
+
+Map features:
+- Indoor and outdoor combat spaces.
+- Multiple routes, cover objects, stairs, ramps, and accessible buildings.
+- Carefully designed spawn areas and objective locations.
+- Environmental props, signs, vegetation, debris, and landmarks.
+- Daylight, sunset, night, fog, and weather variants where practical.
+- Optimized collision meshes and level-of-detail models.
+- Baked lighting where possible, with selected dynamic lights.
+- Map boundaries and out-of-bounds handling.
+- Map voting between matches.
+
+LOCAL MULTIPLAYER — MUST ACTUALLY WORK
+--------------------------------------
+Implement nearby multiplayer that works without requiring an internet server.
+
+Preferred connection options:
+- Same Wi-Fi network.
+- One Android phone creates a local room; other phones join the room.
+- Optional Android hotspot support when devices are connected to the host's
+  hotspot.
+- Optional Bluetooth discovery/connection only if it can be implemented
+  reliably without harming gameplay performance.
+
+Networking requirements:
+- Host-authoritative match simulation for fair and consistent game state.
+- LAN room discovery and a manual local-IP join option as a fallback.
+- Room browser showing room name, host, map, mode, player count, and ping.
+- Create room, join room, leave room, ready-up, and start-match flows.
+- Synchronize player movement, direction, animation state, health, score,
+  objective state, and match events.
+- Use reliable delivery for important events and appropriate low-latency
+  updates for frequent movement state.
+- Interpolate remote player movement to reduce jitter.
+- Handle packet loss, temporary lag, reconnect attempts, and host departure.
+- Validate incoming messages and limit message sizes.
+- Show connection status, ping, and player list.
+- Do not claim multiplayer is complete until two or more physical Android
+  devices have successfully joined and completed a match.
+
+LOCAL MULTIPLAYER MODES
+-----------------------
+- 1v1 duel.
+- 2v2 team match.
+- 3v3 team match.
+- Free-for-all.
+- Cooperative survival against AI bots.
+- Private room with room code or local room discovery.
+- Configurable match time, map, bot count, and team assignment.
+
+Important networking note:
+The game must not depend on localhost for communication between phones.
+Use the host device's LAN address and a real network transport. Test on
+multiple physical devices, including a hotspot-hosted match.
+
+AI OPPONENTS AND TEAMMATES
+--------------------------
+- Multiple bot difficulty levels.
+- Bots navigate using a map navigation system.
+- Bots seek objectives, use cover, regroup, and respond to nearby events.
+- Teammate bots follow simple squad commands.
+- Bots should not see through walls or react impossibly fast.
+- Difficulty should change decision quality and reaction delay, not simply
+  give bots unfair advantages.
+- Include offline matches when no other players are available.
+
+CONTROLS AND ACCESSIBILITY
+--------------------------
+- Fully touch-based mobile controls.
+- Left virtual joystick for movement.
+- Right-side camera drag area.
+- Separate aim, fire, reload, jump, crouch, sprint, interact, and weapon
+  switch controls.
+- Optional tap-to-fire and hold-to-fire settings.
+- Adjustable button positions, sizes, opacity, and sensitivity.
+- Left-handed control layout.
+- Gyroscope camera option with sensitivity control.
+- Aim sensitivity, camera sensitivity, and aim-assist settings.
+- Haptic feedback toggle.
+- Training tutorial for every control.
+- Prevent accidental touches on Android system navigation areas.
+
+HUD AND USER INTERFACE
+----------------------
+Create a professional, modern interface with a consistent visual identity.
+
+Screens:
+- Animated splash/loading screen.
+- Main menu with character and 3D scene background.
+- Play mode selection.
+- Local multiplayer room browser.
+- Create/join room screen.
+- Character selection and customization.
+- Equipment/loadout screen.
+- Map voting.
+- In-match HUD.
+- Pause menu.
+- Scoreboard and match summary.
+- Missions, achievements, and player profile.
+- Settings and accessibility.
+- Credits and legal notices.
+
+UI requirements:
+- Readable text at common phone resolutions.
+- Responsive scaling for different aspect ratios.
+- Smooth transitions without blocking gameplay.
+- Clear loading, error, empty-room, and connection states.
+- Every visible button must perform its stated action.
+
+PROGRESSION AND REPLAY VALUE
+----------------------------
+- Player level and experience.
+- Daily and weekly missions that can be completed offline.
+- Achievements and milestone rewards.
+- Cosmetic unlock progression.
+- Match performance statistics.
+- Weapon mastery levels based on in-game use.
+- Player profile with name, level, and match record.
+- Save progress locally and handle corrupted save data safely.
+- No pay-to-win upgrades. Keep competitive equipment balanced.
+
+AUDIO AND VISUAL EFFECTS
+------------------------
+- Original background music and menu ambience.
+- Spatial 3D sound for footsteps, impacts, environment, and game events.
+- Distinct UI sounds and match announcements.
+- Adjustable master, music, effects, and voice volume.
+- Muzzle flashes, impact sparks, dust, smoke, and environment effects.
+- Screen shake should be subtle and adjustable.
+- Optional hit indicators and damage feedback.
+- Quality settings for shadows, effects, textures, and render resolution.
+- Avoid excessive particles and expensive post-processing on weaker phones.
+
+REALISTIC VISUAL QUALITY
+------------------------
+- Physically based materials where supported.
+- Detailed original textures for terrain, buildings, clothing, and props.
+- Normal maps and roughness/metalness maps where supported.
+- Realistic lighting and contact shadows within device limits.
+- High-quality character rigs and animation blending.
+- Atmospheric sky, fog, and environmental ambience.
+- Use level-of-detail models, texture atlases, mesh batching, and occlusion
+  techniques to maintain performance.
+- Do not use flat colored boxes as final map art.
+- Do not use XML shapes as substitutes for 3D models or textures.
+- Include actual model, texture, and audio asset files in the project or
+  clearly document their legitimate source and license.
+
+PERFORMANCE AND DEVICE SUPPORT
+------------------------------
+Target a stable experience on a range of Android devices.
+
+- Aim for 30 FPS on lower-end supported devices and 60 FPS on capable devices.
+- Provide low, medium, and high graphics presets.
+- Dynamic resolution scaling when performance drops.
+- Limit memory usage and release unused assets.
+- Load maps and large assets asynchronously.
+- Pool frequently created objects and effects.
+- Use efficient collision and navigation systems.
+- Avoid blocking the main/UI thread with rendering, networking, or file work.
+- Handle app pause/resume, incoming calls, and activity recreation safely.
+- Detect unsupported graphics features and fall back gracefully.
+- Show a clear message if a device cannot run the selected quality level.
+
+ANDROID APP REQUIREMENTS
+------------------------
+- Java-only Android application code.
+- XML Android manifest and resource files.
+- Correct landscape orientation configuration.
+- Request only permissions that are genuinely required.
+- Use Android's supported networking APIs for local Wi-Fi communication.
+- Handle Android network changes and permission changes.
+- Keep save data in app-private storage.
+- Include app icon, adaptive icon, splash screen, and version information.
+- Build a debug APK successfully before considering the project complete.
+- Do not require root access.
+- Do not require a paid account or cloud service for local multiplayer.
+
+PROJECT ARCHITECTURE
+--------------------
+Suggested Java package separation:
+- app: Android entry point and lifecycle.
+- game: game state and match flow.
+- engine: rendering, camera, lighting, and scene management.
+- entities: player, bots, props, and interactable objects.
+- animation: character animation and state blending.
+- controls: touch input, joystick, and gyroscope.
+- weapons: fictional equipment behavior and effects.
+- maps: map loading, collision, and navigation.
+- ai: bot decisions and pathfinding.
+- network: LAN discovery, host, client, messages, and synchronization.
+- ui: menus, HUD, dialogs, and screen transitions.
+- audio: music, spatial sound, and sound settings.
+- save: profiles, settings, progression, and recovery.
+- performance: device profile, quality settings, and diagnostics.
+
+TESTING AND QUALITY ASSURANCE
+-----------------------------
+Test each milestone on real Android hardware.
+
+- Build and install the APK on at least two physical phones.
+- Test landscape-left and landscape-right rotation during menus and gameplay.
+- Test touch controls at different screen sizes and aspect ratios.
+- Test offline mode with no network connection.
+- Test local multiplayer over the same Wi-Fi network.
+- Test local multiplayer using a phone hotspot.
+- Test host leaving, client leaving, and network interruption.
+- Test long matches for memory leaks and performance drops.
+- Test low graphics mode on low-memory devices.
+- Test save/load, app pause/resume, and device rotation.
+- Fix crashes, broken controls, and non-functional buttons before adding
+  more content.
+
+DEVELOPMENT MILESTONES
+----------------------
+MILESTONE 1 — PROJECT FOUNDATION
+- Create the Java-only Android Gradle project.
+- Set up the selected 3D renderer.
+- Implement landscape auto-rotation and responsive viewport.
+- Create a test 3D scene, camera, lighting, and touch input.
+- Produce and install the first debug APK.
+
+MILESTONE 2 — PLAYABLE OFFLINE PROTOTYPE
+- Add one playable character with movement and animation.
+- Add camera control, aiming, and fictional equipment.
+- Add one polished test map.
+- Add basic AI bots and one match mode.
+- Add pause, results, and settings screens.
+
+MILESTONE 3 — COMPLETE GAMEPLAY SYSTEMS
+- Add multiple maps, modes, characters, and equipment.
+- Add missions, progression, profile, and local saving.
+- Add sound, visual effects, tutorials, and customization.
+
+MILESTONE 4 — WORKING LOCAL MULTIPLAYER
+- Implement LAN discovery and room creation.
+- Implement host/client match synchronization.
+- Add reconnect and connection failure handling.
+- Test real matches across multiple physical phones.
+- Fix latency, jitter, and disconnect issues.
+
+MILESTONE 5 — POLISH AND OPTIMIZATION
+- Add graphics presets and performance diagnostics.
+- Optimize models, textures, effects, and loading.
+- Improve menus, animations, audio, and accessibility.
+- Run device compatibility and stability tests.
+
+MILESTONE 6 — RELEASE BUILD
+- Resolve all build errors and runtime crashes.
+- Verify app icon, app name, version, and permissions.
+- Generate a working unsigned/debug APK as requested by the project owner.
+- Include the complete Java source project and build instructions.
+- Provide a concise test report listing verified features and known limits.
+
+FINAL ACCEPTANCE CHECKLIST
+--------------------------
+[ ] Entire application uses Java; no Kotlin source files.
+[ ] Gameplay is real-time 3D, not a WebView or 2D imitation.
+[ ] Gameplay automatically supports both landscape orientations.
+[ ] Character movement and animations work smoothly.
+[ ] Touch controls are adjustable and responsive.
+[ ] Offline mode works without internet.
+[ ] Bots can complete a match.
+[ ] Local multiplayer works between at least two physical phones.
+[ ] Wi-Fi and hotspot local matches have been tested.
+[ ] Maps, menus, match modes, and progression are functional.
+[ ] Graphics quality can be adjusted for weaker devices.
+[ ] Save/load and app lifecycle behavior are stable.
+[ ] A debug APK builds, installs, and launches successfully.
+[ ] No visible placeholder buttons or unfinished core systems remain.
+
+IMPORTANT DELIVERY RULE
+-----------------------
+Build a complete, substantial game in stages. Do not claim that a feature
+works merely because its menu or button exists. Every major feature must
+have implemented logic and be tested. Prioritize a stable playable core,
+then expand the game with content and polish. Keep the project Java-only.
