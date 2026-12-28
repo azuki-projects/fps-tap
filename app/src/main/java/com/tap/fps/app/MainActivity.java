@@ -42,6 +42,7 @@ import com.tap.fps.game.GameSimulation;
 import com.tap.fps.maps.LightingVariant;
 import com.tap.fps.maps.MapBuilder;
 import com.tap.fps.maps.MapId;
+import com.tap.fps.network.DedicatedServerClient;
 import com.tap.fps.network.GameClient;
 import com.tap.fps.network.GameHost;
 import com.tap.fps.network.LanDiscovery;
@@ -83,6 +84,8 @@ public class MainActivity extends Activity implements MenuController.HostActions
     private final LanDiscovery lanDiscovery = new LanDiscovery();
     private final GameHost gameHost = new GameHost();
     private final GameClient gameClient = new GameClient();
+    private final DedicatedServerClient dedicatedClient = new DedicatedServerClient();
+    private String lastWaitingSig = "";
     private List<RoomInfo> cachedRooms = new ArrayList<>();
     private List<GameHost.LobbyPlayer> cachedLobbyPlayers = new ArrayList<>();
     private boolean isLobbyHost = false;
@@ -134,9 +137,10 @@ public class MainActivity extends Activity implements MenuController.HostActions
                 if (local || sim.localPlayer == null) {
                     soundEngine.play(sfx);
                 } else {
+                    float maxDist = sfx.isGunShot() ? 85f : 48f;
                     soundEngine.playSpatial(sfx, x, y, z,
                             sim.localPlayer.x, sim.localPlayer.y, sim.localPlayer.z,
-                            (float) Math.toRadians(sim.localPlayer.yawDeg), 48f);
+                            (float) Math.toRadians(sim.localPlayer.yawDeg), maxDist);
                 }
             }
             @Override public void onHaptic(int strengthMs) { triggerHaptic(strengthMs); }
@@ -174,9 +178,12 @@ public class MainActivity extends Activity implements MenuController.HostActions
                 if (sim.matchActive && now - lastHudPostMs >= 33L) {
                     lastHudPostMs = now;
                     String netText = inMultiplayerMatch
-                            ? (isLobbyHost ? "HOST (" + LanUtils.getLocalIpv4() + ")" : "LAN " + gameClient.getPingMs() + "ms")
+                            ? (dedicatedClient.isConnected()
+                                ? (dedicatedClient.isAdmin() ? "HOST " : "SRV ") + dedicatedClient.getPingMs() + "ms"
+                                : (isLobbyHost ? "HOST (" + LanUtils.getLocalIpv4() + ")" : "LAN " + gameClient.getPingMs() + "ms"))
                             : "";
-                    GameHudSnapshot snap = sim.buildHudSnapshot(perfMonitor.getShortReport(), netText, gameClient.getPingMs());
+                    int hudPing = dedicatedClient.isConnected() ? dedicatedClient.getPingMs() : gameClient.getPingMs();
+                    GameHudSnapshot snap = sim.buildHudSnapshot(perfMonitor.getShortReport(), netText, hudPing);
                     mainHandler.post(() -> updateHudViews(snap));
                 }
             }
@@ -484,6 +491,67 @@ public class MainActivity extends Activity implements MenuController.HostActions
                 mainHandler.post(() -> lobbyStatus = msg);
             }
         });
+
+        dedicatedClient.setListener(new DedicatedServerClient.Listener() {
+            @Override public void onJoined(DedicatedServerClient.ServerState state, boolean isAdmin) {
+                mainHandler.post(() -> {
+                    saveManager.getData().rememberServer(dedicatedClient.getHostIp(), dedicatedClient.getHostPort());
+                    saveManager.saveAsync();
+                    lastWaitingSig = buildWaitingSignature(state);
+                    Toast.makeText(MainActivity.this,
+                            isAdmin ? "Joined as SERVER HOST [ADMIN]" : "Joined Waiting Room!",
+                            Toast.LENGTH_SHORT).show();
+                    menuController.showDedicatedWaitingRoom();
+                });
+            }
+            @Override public void onStateUpdated(DedicatedServerClient.ServerState state) {
+                mainHandler.post(() -> {
+                    if (!inMultiplayerMatch && dedicatedClient.isConnected() && menuOverlay.getVisibility() == View.VISIBLE) {
+                        String sig = buildWaitingSignature(state);
+                        if (!sig.equals(lastWaitingSig)) {
+                            lastWaitingSig = sig;
+                            menuController.showDedicatedWaitingRoom();
+                        }
+                    }
+                });
+            }
+            @Override public void onMatchStart(DedicatedServerClient.ServerState state) {
+                mainHandler.post(() -> {
+                    inMultiplayerMatch = true;
+                    paused = false;
+                    resetTouchInputs();
+                    sim.startMatch(state.mapId, state.mapId.defaultLighting, state.mode,
+                            state.matchMinutes, BotDifficulty.REGULAR,
+                            Math.max(1, state.botCount), saveManager.getData(), false);
+                    soundEngine.setCombatMusic(true);
+                    menuController.hide();
+                    setHudVisible(true);
+                    Toast.makeText(MainActivity.this, "Match started on " + state.serverName, Toast.LENGTH_SHORT).show();
+                });
+            }
+            @Override public void onReturnToWaitingRoom(DedicatedServerClient.ServerState state) {
+                mainHandler.post(() -> {
+                    inMultiplayerMatch = false;
+                    paused = false;
+                    resetTouchInputs();
+                    sim.startMenuShowcase(saveManager.getData());
+                    soundEngine.setCombatMusic(false);
+                    setHudVisible(false);
+                    menuController.showDedicatedWaitingRoom();
+                });
+            }
+            @Override public void onError(String message) {
+                mainHandler.post(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
+            }
+            @Override public void onDisconnected(String reason) {
+                mainHandler.post(() -> {
+                    Toast.makeText(MainActivity.this, reason, Toast.LENGTH_SHORT).show();
+                    inMultiplayerMatch = false;
+                    setHudVisible(false);
+                    menuController.showHostedServerScreen();
+                });
+            }
+        });
     }
 
     private void updateHudViews(GameHudSnapshot snap) {
@@ -635,6 +703,14 @@ public class MainActivity extends Activity implements MenuController.HostActions
         resetTouchInputs();
         gameHost.stop();
         gameClient.disconnect();
+        if (dedicatedClient.isConnected()) {
+            dedicatedClient.markMatchExited();
+            sim.startMenuShowcase(saveManager.getData());
+            soundEngine.setCombatMusic(false);
+            setHudVisible(false);
+            menuController.showDedicatedWaitingRoom();
+            return;
+        }
         sim.startMenuShowcase(saveManager.getData());
         soundEngine.setCombatMusic(false);
         setHudVisible(false);
@@ -651,14 +727,24 @@ public class MainActivity extends Activity implements MenuController.HostActions
         saveManager.saveAsync();
     }
 
+    private int lastAppliedTexSize = -1;
+    private float lastAppliedRenderScale = -1f;
+
     @Override public void onSettingsChanged() {
         GameSettings s = saveManager.getData().settings;
         fireJoystick.setTapToggleMode(!s.holdToFire);
         soundEngine.applySettings(s);
-        perfMonitor.syncScaleToPreset(s.graphicsPreset);
+        if (Math.abs(s.renderScaleOverride - lastAppliedRenderScale) > 0.005f) {
+            lastAppliedRenderScale = s.renderScaleOverride;
+            perfMonitor.syncRenderScale(s.renderScaleOverride);
+        }
         applyOrientationLock();
         applyControlLayoutSettings();
-        glView.queueEvent(() -> renderer.rebuildTexturesIfNeeded());
+        int desiredTexSize = s.getResolvedTextureSize();
+        if (desiredTexSize != lastAppliedTexSize) {
+            lastAppliedTexSize = desiredTexSize;
+            glView.queueEvent(() -> renderer.rebuildTexturesIfNeeded());
+        }
         saveManager.saveAsync();
     }
 
@@ -738,6 +824,30 @@ public class MainActivity extends Activity implements MenuController.HostActions
     @Override public void onApplySkinInMatch(String skinId) { sim.applyWeaponSkinInMatch(skinId); }
 
     @Override
+    public void onCheckDedicatedServer(String ip, int port, MenuController.ServerCheckCallback cb) {
+        dedicatedClient.pingServer(ip, port, (online, summary, st, ping) ->
+                mainHandler.post(() -> cb.onResult(online, summary)));
+    }
+
+    @Override
+    public void onJoinDedicatedServer(String ip, int port, String adminPass) {
+        SaveData d = saveManager.getData();
+        inMultiplayerMatch = false;
+        dedicatedClient.joinServer(ip, port, d.playerName, d.selectedCharacterId, d.primaryWeaponId, adminPass, sim);
+    }
+
+    @Override
+    public void onLeaveDedicatedServer() {
+        dedicatedClient.disconnect();
+        inMultiplayerMatch = false;
+    }
+
+    @Override
+    public DedicatedServerClient getDedicatedClient() {
+        return dedicatedClient;
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         enableImmersiveFullscreen();
@@ -770,12 +880,25 @@ public class MainActivity extends Activity implements MenuController.HostActions
             menuController.showPauseMenu();
         } else if (paused) {
             onResumeMatch();
-        } else if (inMultiplayerMatch || isLobbyHost || gameClient.isConnected()) {
+        } else if (inMultiplayerMatch || isLobbyHost || gameClient.isConnected() || dedicatedClient.isConnected()) {
             onLeaveLobby();
+            dedicatedClient.disconnect();
             menuController.showMainMenu();
         } else {
             super.onBackPressed();
         }
+    }
+
+    private static String buildWaitingSignature(DedicatedServerClient.ServerState st) {
+        if (st == null) return "";
+        StringBuilder sb = new StringBuilder();
+        sb.append(st.serverName).append('|').append(st.phase).append('|').append(st.countdownSec)
+                .append('|').append(st.mapId).append('|').append(st.mode).append('|').append(st.botCount)
+                .append('|').append(st.chat.size()).append('|').append(st.announcement).append('|');
+        for (DedicatedServerClient.RemotePlayer p : st.players) {
+            sb.append(p.id).append(':').append(p.team).append(':').append(p.ready).append(':').append(p.isAdmin).append(',');
+        }
+        return sb.toString();
     }
 
     @Override
@@ -784,6 +907,7 @@ public class MainActivity extends Activity implements MenuController.HostActions
         lanDiscovery.stopScanning();
         gameHost.stop();
         gameClient.disconnect();
+        dedicatedClient.release();
         soundEngine.release();
         saveManager.shutdown();
     }

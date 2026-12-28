@@ -20,6 +20,7 @@ import com.tap.fps.game.GameMode;
 import com.tap.fps.game.MissionCatalog;
 import com.tap.fps.maps.LightingVariant;
 import com.tap.fps.maps.MapId;
+import com.tap.fps.network.DedicatedServerClient;
 import com.tap.fps.network.GameHost;
 import com.tap.fps.network.LanUtils;
 import com.tap.fps.network.RoomInfo;
@@ -65,6 +66,14 @@ public class MenuController {
         boolean onBuyEquipmentInMatch(String eqId);
         boolean onBuySupplyInMatch(String supplyType);
         void onApplySkinInMatch(String skinId);
+        void onCheckDedicatedServer(String ip, int port, ServerCheckCallback cb);
+        void onJoinDedicatedServer(String ip, int port, String adminPass);
+        void onLeaveDedicatedServer();
+        DedicatedServerClient getDedicatedClient();
+    }
+
+    public interface ServerCheckCallback {
+        void onResult(boolean online, String message);
     }
 
     private final Context ctx;
@@ -137,6 +146,7 @@ public class MenuController {
         lp.bottomMargin = MenuUiHelper.dp(ctx, 8);
 
         Button play = MenuUiHelper.primaryButton(ctx, "PLAY OFFLINE", () -> { actions.onClickSound(); showModeSelect(); });
+        Button hosted = MenuUiHelper.secondaryButton(ctx, "HOSTED SERVER", () -> { actions.onClickSound(); showHostedServerScreen(); });
         Button mp = MenuUiHelper.secondaryButton(ctx, "LOCAL MULTIPLAYER", () -> { actions.onClickSound(); showMultiplayerBrowser(); });
         Button shop = MenuUiHelper.secondaryButton(ctx, "ARMORY SHOP", () -> { actions.onClickSound(); showArmoryShopScreen(); });
         Button load = MenuUiHelper.secondaryButton(ctx, "LOADOUT", () -> { actions.onClickSound(); showLoadoutScreen(); });
@@ -146,6 +156,7 @@ public class MenuController {
             actions.onStartOfflineMatch(MapId.COASTAL_TOWN, LightingVariant.DAYLIGHT, GameMode.TRAINING_RANGE, 10, BotDifficulty.RECRUIT, 1, true);
         });
         leftCol.addView(play, lp);
+        leftCol.addView(hosted, lp);
         leftCol.addView(mp, lp);
         leftCol.addView(shop, lp);
         leftCol.addView(load, lp);
@@ -198,6 +209,9 @@ public class MenuController {
         LinearLayout panel = MenuUiHelper.createPanelContainer(ctx, "PLAY MODE & MAP SETUP", this::showMainMenu);
         LinearLayout content = new LinearLayout(ctx);
         content.setOrientation(LinearLayout.VERTICAL);
+
+        // Quick-join hosted Node.js server right from Deploy screen
+        content.addView(ServerMenuScreens.buildDeployServerBar(ctx, actions.getSave(), actions, this::showHostedServerScreen));
 
         content.addView(MenuUiHelper.label(ctx, "GAME MODE", R.color.accent_cyan, 12, true));
         LinearLayout modesRow = new LinearLayout(ctx);
@@ -281,10 +295,12 @@ public class MenuController {
         topActions.setOrientation(LinearLayout.HORIZONTAL);
         topActions.addView(MenuUiHelper.label(ctx, "My LAN IP: " + LanUtils.getLocalIpv4() + "  ", R.color.accent_cyan, 12, true));
         Button refresh = MenuUiHelper.secondaryButton(ctx, "SCAN LAN", () -> { actions.onClickSound(); actions.onScanLanRooms(); showMultiplayerBrowser(); });
+        Button hostedBtn = MenuUiHelper.secondaryButton(ctx, "HOSTED IP", () -> { actions.onClickSound(); showHostedServerScreen(); });
         Button create = MenuUiHelper.primaryButton(ctx, "CREATE ROOM", () -> { actions.onClickSound(); showCreateRoomScreen(); });
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, MenuUiHelper.dp(ctx, 48));
         rlp.leftMargin = MenuUiHelper.dp(ctx, 8);
         topActions.addView(refresh, rlp);
+        topActions.addView(hostedBtn, rlp);
         topActions.addView(create, rlp);
         panel.addView(topActions);
 
@@ -435,6 +451,23 @@ public class MenuController {
         }
         panel.addView(btns);
         show(panel);
+    }
+
+    public void showHostedServerScreen() {
+        show(ServerMenuScreens.buildHostedServerScreen(ctx, actions, this::showMainMenu));
+    }
+
+    public void showDedicatedWaitingRoom() {
+        DedicatedServerClient dc = actions.getDedicatedClient();
+        if (dc == null || !dc.isConnected()) {
+            showHostedServerScreen();
+            return;
+        }
+        show(ServerMenuScreens.buildWaitingRoomScreen(ctx, dc, actions, () -> {
+            actions.onClickSound();
+            actions.onLeaveDedicatedServer();
+            showHostedServerScreen();
+        }));
     }
 
     public void showOperatorScreen() {
@@ -608,6 +641,13 @@ public class MenuController {
         MenuUiHelper.addMarginBottom(ctx, sq, 10);
         col.addView(sq);
 
+        DedicatedServerClient dc = actions.getDedicatedClient();
+        if (dc != null && dc.isConnected() && dc.isAdmin()) {
+            col.addView(MenuUiHelper.secondaryButton(ctx, "RETURN ALL TO WAITING ROOM", () -> {
+                actions.onClickSound();
+                dc.adminReturnLobby();
+            }), lp);
+        }
         col.addView(MenuUiHelper.dangerButton(ctx, "LEAVE MATCH", () -> { actions.onClickSound(); actions.onLeaveMatch(); }), lp);
         panel.addView(col);
         show(panel);
@@ -841,11 +881,7 @@ public class MenuController {
                     ? MenuUiHelper.primaryButton(ctx, qp.label, () -> {})
                     : MenuUiHelper.secondaryButton(ctx, qp.label, () -> {
                         actions.onClickSound();
-                        s.graphicsPreset = qp;
-                        s.shadowQuality = qp.shadowQuality;
-                        s.shadowsEnabled = qp.shadowQuality > 0;
-                        s.weatherEnabled = qp.weatherEnabled;
-                        s.renderScaleOverride = qp.baseRenderScale;
+                        s.applyPresetDefaults(qp);
                         actions.onSettingsChanged();
                         showSettingsScreen(returnToPause);
                     });
@@ -856,16 +892,85 @@ public class MenuController {
         MenuUiHelper.addMarginBottom(ctx, gRow, 6);
         c.addView(gRow);
 
+        c.addView(MenuUiHelper.label(ctx, "TEXTURE QUALITY", R.color.accent_cyan, 12, true));
+        LinearLayout texRow = new LinearLayout(ctx);
+        texRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] texLabels = {"LOW 64", "MED 128", "HIGH 256"};
+        for (int i = 0; i < texLabels.length; i++) {
+            final int texIdx = i;
+            Button b = s.textureQuality == i
+                    ? MenuUiHelper.primaryButton(ctx, texLabels[i], () -> {})
+                    : MenuUiHelper.secondaryButton(ctx, texLabels[i], () -> {
+                        actions.onClickSound();
+                        s.textureQuality = texIdx;
+                        actions.onSettingsChanged();
+                        showSettingsScreen(returnToPause);
+                    });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MenuUiHelper.dp(ctx, 48), 1f);
+            lp.rightMargin = MenuUiHelper.dp(ctx, 6);
+            texRow.addView(b, lp);
+        }
+        MenuUiHelper.addMarginBottom(ctx, texRow, 6);
+        c.addView(texRow);
+
+        c.addView(MenuUiHelper.label(ctx, "EFFECTS QUALITY", R.color.accent_cyan, 12, true));
+        LinearLayout fxRow = new LinearLayout(ctx);
+        fxRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] fxLabels = {"LOW", "MED", "HIGH"};
+        for (int i = 0; i < fxLabels.length; i++) {
+            final int fxIdx = i;
+            Button b = s.effectsQuality == i
+                    ? MenuUiHelper.primaryButton(ctx, fxLabels[i], () -> {})
+                    : MenuUiHelper.secondaryButton(ctx, fxLabels[i], () -> {
+                        actions.onClickSound();
+                        s.effectsQuality = fxIdx;
+                        actions.onSettingsChanged();
+                        showSettingsScreen(returnToPause);
+                    });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MenuUiHelper.dp(ctx, 48), 1f);
+            lp.rightMargin = MenuUiHelper.dp(ctx, 6);
+            fxRow.addView(b, lp);
+        }
+        MenuUiHelper.addMarginBottom(ctx, fxRow, 6);
+        c.addView(fxRow);
+
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Show Live FPS / Performance Stats", s.showPerfStats, v -> { s.showPerfStats = v; actions.onSettingsChanged(); }));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Dynamic Resolution Scaling", s.dynamicResolution, v -> { s.dynamicResolution = v; actions.onSettingsChanged(); }));
-        c.addView(MenuUiHelper.addSliderRow(ctx, "Render Scale", 100, Math.round(s.renderScaleOverride * 100), "%", v -> { s.renderScaleOverride = Math.max(0.50f, v / 100f); actions.onSettingsChanged(); }));
-        c.addView(MenuUiHelper.addSliderRow(ctx, "Draw Distance", 150, Math.round(s.drawDistanceScale * 100), "%", v -> { s.drawDistanceScale = Math.max(0.60f, v / 100f); actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Render Scale", 50, 100, Math.round(s.renderScaleOverride * 100), "%", v -> { s.renderScaleOverride = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Draw Distance", 60, 150, Math.round(s.drawDistanceScale * 100), "%", v -> { s.drawDistanceScale = v / 100f; actions.onSettingsChanged(); }));
+
+        // ---- 2B. RENDERING & SHADERS ----
+        c.addView(MenuUiHelper.label(ctx, "RENDERING & SHADERS", R.color.accent_cyan, 13, true));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "High-Poly Beveled Meshes", s.highPolyMeshes, v -> { s.highPolyMeshes = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Procedural Micro-Noise", s.proceduralNoise, v -> { s.proceduralNoise = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Normal Mapping", s.normalMapping, v -> { s.normalMapping = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Normal Strength", 0, 200, Math.round(s.normalStrength * 100), "%", v -> { s.normalStrength = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Ambient Occlusion Strength", 0, 200, Math.round(s.aoStrength * 100), "%", v -> { s.aoStrength = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Clearcoat Reflections", s.clearcoatEnabled, v -> { s.clearcoatEnabled = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Clearcoat Strength", 0, 150, Math.round(s.clearcoatStrength * 100), "%", v -> { s.clearcoatStrength = v / 100f; actions.onSettingsChanged(); }));
+
+        // ---- 2C. LIGHTING, FOG & POST-PROCESSING ----
+        c.addView(MenuUiHelper.label(ctx, "LIGHTING, FOG & POST-PROCESSING", R.color.accent_cyan, 13, true));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Grounded Shadows", s.shadowsEnabled, v -> { s.shadowsEnabled = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Soft Directional Shadows", s.softShadows, v -> { s.softShadows = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Shadow Softness", 50, 250, Math.round(s.shadowSoftness * 100), "%", v -> { s.shadowSoftness = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Planar Reflections", s.planarReflections, v -> { s.planarReflections = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Reflection Strength", 0, 150, Math.round(s.reflectionStrength * 100), "%", v -> { s.reflectionStrength = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Volumetric Fog", s.volumetricFog, v -> { s.volumetricFog = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Fog Density", 0, 200, Math.round(s.fogDensityScale * 100), "%", v -> { s.fogDensityScale = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Emissive Bloom", s.bloomEnabled, v -> { s.bloomEnabled = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Bloom Strength", 0, 150, Math.round(s.bloomStrength * 100), "%", v -> { s.bloomStrength = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Motion Blur", s.motionBlurEnabled, v -> { s.motionBlurEnabled = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Motion Blur Strength", 0, 200, Math.round(s.motionBlurStrength * 100), "%", v -> { s.motionBlurStrength = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "ACES Filmic Tone Mapping", s.acesToneMapping, v -> { s.acesToneMapping = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Exposure", 60, 180, Math.round(s.exposure * 100), "%", v -> { s.exposure = v / 100f; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSwitchRow(ctx, "Cinematic Vignette", s.vignetteEnabled, v -> { s.vignetteEnabled = v; actions.onSettingsChanged(); }));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Weather Effects (Rain / Dust / Snow)", s.weatherEnabled, v -> { s.weatherEnabled = v; actions.onSettingsChanged(); }));
 
         // ---- 3. CAMERA, DISPLAY & GAMEPLAY ----
         c.addView(MenuUiHelper.label(ctx, "CAMERA & DISPLAY", R.color.accent_cyan, 13, true));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "First-Person Mode (off = 3rd Person)", s.firstPersonMode, v -> { s.firstPersonMode = v; actions.onSettingsChanged(); }));
+        c.addView(MenuUiHelper.addSliderRow(ctx, "Base Field of View", 55, 95, Math.round(s.baseFov), "°", v -> { s.baseFov = v; actions.onSettingsChanged(); }));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Weapon & Camera View Bob", s.viewBobEnabled, v -> { s.viewBobEnabled = v; actions.onSettingsChanged(); }));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Hit & Damage Indicators", s.hitIndicators, v -> { s.hitIndicators = v; actions.onSettingsChanged(); }));
         c.addView(MenuUiHelper.addSwitchRow(ctx, "Haptic Feedback", s.hapticFeedback, v -> { s.hapticFeedback = v; actions.onSettingsChanged(); }));
@@ -955,6 +1060,49 @@ public class MenuController {
             row.addView(btn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, MenuUiHelper.dp(ctx, 48)));
             card.addView(row);
             card.addView(MenuUiHelper.statBar(ctx, (int) Math.min(100, w.damage * 1.15f), 0xFFFFB300));
+            MenuUiHelper.addMarginBottom(ctx, card, 6);
+            content.addView(card);
+        }
+
+        content.addView(MenuUiHelper.label(ctx, "SECONDARY SIDEARMS", R.color.accent_amber, 13, true));
+        for (WeaponDef w : WeaponCatalog.getSecondaries()) {
+            int price = WeaponCatalog.getArmoryPrice(w.id);
+            boolean owned = price == 0 || d.unlockedWeapons.contains(w.id);
+            boolean equipped = w.id.equals(d.secondaryWeaponId);
+            LinearLayout card = MenuUiHelper.card(ctx, equipped, null);
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout info = new LinearLayout(ctx);
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.addView(MenuUiHelper.label(ctx, w.name + "  [" + w.weaponClass + "]", R.color.text_primary, 13, true));
+            info.addView(MenuUiHelper.label(ctx, w.role + " | DMG " + (int) w.damage + " | ROF " + String.format(Locale.US, "%.1f", w.fireRatePerSec) + "/s | MAG " + w.magSize,
+                    R.color.text_secondary, 11, false));
+            row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button btn;
+            if (equipped) {
+                btn = MenuUiHelper.secondaryButton(ctx, "EQUIPPED", () -> {});
+            } else if (owned) {
+                btn = MenuUiHelper.primaryButton(ctx, "EQUIP", () -> {
+                    actions.onClickSound(); d.secondaryWeaponId = w.id; actions.onLoadoutChanged(); showArmoryShopScreen();
+                });
+            } else {
+                boolean canBuy = d.credits >= price;
+                btn = canBuy
+                        ? MenuUiHelper.primaryButton(ctx, "BUY " + price + " CR", () -> {
+                            actions.onClickSound();
+                            d.credits -= price;
+                            d.unlockedWeapons.add(w.id);
+                            d.secondaryWeaponId = w.id;
+                            actions.onLoadoutChanged();
+                            showArmoryShopScreen();
+                        })
+                        : MenuUiHelper.secondaryButton(ctx, price + " CR", () -> {});
+                btn.setAlpha(canBuy ? 1f : 0.55f);
+            }
+            row.addView(btn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, MenuUiHelper.dp(ctx, 48)));
+            card.addView(row);
+            card.addView(MenuUiHelper.statBar(ctx, (int) Math.min(100, w.damage * 1.15f), 0xFF29B6F6));
             MenuUiHelper.addMarginBottom(ctx, card, 6);
             content.addView(card);
         }
@@ -1062,6 +1210,30 @@ public class MenuController {
 
         content.addView(MenuUiHelper.label(ctx, "BUY & EQUIP WEAPONS", R.color.accent_amber, 12, true));
         for (WeaponDef w : WeaponCatalog.getPrimaries()) {
+            int cost = WeaponCatalog.getMatchPrice(w.id);
+            boolean can = cash >= cost;
+            LinearLayout card = MenuUiHelper.card(ctx, can, null);
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout info = new LinearLayout(ctx);
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.addView(MenuUiHelper.label(ctx, w.name + "  [" + w.weaponClass + "]", R.color.text_primary, 13, true));
+            info.addView(MenuUiHelper.label(ctx, "DMG " + (int) w.damage + " | MAG " + w.magSize + " | RLD " + w.reloadTimeSec + "s",
+                    R.color.text_secondary, 11, false));
+            row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button b = can
+                    ? MenuUiHelper.primaryButton(ctx, "BUY $" + cost, () -> { actions.onClickSound(); if (actions.onBuyWeaponInMatch(w.id)) actions.onResumeMatch(); })
+                    : MenuUiHelper.secondaryButton(ctx, "$" + cost, () -> {});
+            b.setAlpha(can ? 1f : 0.5f);
+            row.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, MenuUiHelper.dp(ctx, 48)));
+            card.addView(row);
+            MenuUiHelper.addMarginBottom(ctx, card, 5);
+            content.addView(card);
+        }
+
+        content.addView(MenuUiHelper.label(ctx, "SECONDARY SIDEARMS", R.color.accent_amber, 12, true));
+        for (WeaponDef w : WeaponCatalog.getSecondaries()) {
             int cost = WeaponCatalog.getMatchPrice(w.id);
             boolean can = cash >= cost;
             LinearLayout card = MenuUiHelper.card(ctx, can, null);

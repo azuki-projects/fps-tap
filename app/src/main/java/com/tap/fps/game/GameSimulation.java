@@ -453,7 +453,14 @@ public class GameSimulation {
             playSfx(SoundEngine.Sfx.RELOAD, c.x, c.y, c.z, c.isLocalPlayer);
         }
         if (c.reloading) {
+            float dur = Math.max(0.2f, c.getActiveWeapon().reloadTimeSec);
+            float prevU = 1f - Math.max(0f, c.reloadTimer / dur);
             c.reloadTimer -= dt;
+            float currU = 1f - Math.max(0f, c.reloadTimer / dur);
+            if (c.isLocalPlayer && listener != null) {
+                if (prevU < 0.64f && currU >= 0.64f) listener.onHaptic(14);
+                if (prevU < 0.84f && currU >= 0.84f) listener.onHaptic(22);
+            }
             if (c.reloadTimer <= 0f) {
                 int needed = c.getEffectiveMagSize() - c.getActiveMag();
                 int take = Math.min(needed, c.getActiveReserve());
@@ -802,7 +809,17 @@ public class GameSimulation {
         float oy = shooter.y + shooter.getEyeHeight();
         float oz = shooter.z;
 
-        playSfx(w.sfx, ox, oy, oz, shooter.isLocalPlayer);
+        SoundEngine.Sfx shotSfx = w.sfx;
+        if (att != null && att.hasSuppressor) {
+            switch (w.sfx) {
+                case SMG: shotSfx = SoundEngine.Sfx.SMG_SUPPRESSED; break;
+                case PISTOL: shotSfx = SoundEngine.Sfx.PISTOL_SUPPRESSED; break;
+                case SNIPER:
+                case RAIL_SNIPER: shotSfx = SoundEngine.Sfx.SNIPER_SUPPRESSED; break;
+                default: shotSfx = SoundEngine.Sfx.RIFLE_SUPPRESSED; break;
+            }
+        }
+        playSfx(shotSfx, ox, oy, oz, shooter.isLocalPlayer);
         if (shooter.isLocalPlayer && listener != null) {
             listener.onCameraShake(Math.min(0.65f, w.recoilPitchDeg * 0.14f));
             listener.onHaptic(18);

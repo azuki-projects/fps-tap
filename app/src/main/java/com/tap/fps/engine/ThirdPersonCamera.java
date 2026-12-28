@@ -39,8 +39,10 @@ public class ThirdPersonCamera {
         boolean isSniper = p.getActiveWeapon().weaponClass == com.tap.fps.weapons.WeaponDef.WeaponClass.RAIL;
         float aimFov = p.getActiveWeapon().adsZoomFov - (p.activeSlot == 0 ? p.getAttachment().adsZoomBonus : 0f);
         aimFov = Math.max(isSniper ? 14f : 22f, Math.min(58f, aimFov));
-        float baseFov = fpp ? 70f : 64f;
-        float desiredFov = p.aiming ? aimFov : (p.sprinting ? baseFov + 8f : baseFov);
+        float baseFov = settings != null
+                ? (fpp ? settings.baseFov : Math.max(52f, settings.baseFov - 6f))
+                : (fpp ? 70f : 64f);
+        float desiredFov = p.aiming ? aimFov : (p.sprinting ? Math.min(105f, baseFov + 8f) : baseFov);
         float zoomSpeed = (isSniper && p.aiming) ? 18f : 14f;
         currentFov += (desiredFov - currentFov) * Math.min(1f, dt * zoomSpeed);
         fovDeg = currentFov;

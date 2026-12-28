@@ -1,0 +1,15 @@
+{
+  "serverName": "Frontline Tactical Server #1",
+  "host": "0.0.0.0",
+  "port": 7777,
+  "adminPass": "admin123",
+  "maxPlayers": 12,
+  "defaultMapId": "COASTAL_TOWN",
+  "defaultMode": "TEAM_ELIMINATION",
+  "matchDurationSec": 180,
+  "targetScore": 25,
+  "botCount": 4,
+  "tickRate": 20,
+  "allowSpectators": true,
+  "motd": "Welcome to Frontline Dedicated Server! Ready up in the waiting room."
+}

@@ -12,23 +12,31 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class SoundEngine {
     public enum Sfx {
-        RIFLE, SMG, SHOTGUN, DMR, LMG, SNIPER, PISTOL,
+        RIFLE, RIFLE_PULSE, SMG, SHOTGUN, SHOTGUN_AUTO, DMR, LMG, SNIPER, RAIL_SNIPER, PISTOL,
+        RIFLE_SUPPRESSED, SMG_SUPPRESSED, PISTOL_SUPPRESSED, SNIPER_SUPPRESSED,
         RELOAD, FOOTSTEP, HIT_MARKER, HEADSHOT, IMPACT_METAL,
         EQUIP_SHIELD, EQUIP_SCAN, EQUIP_HEAL, EQUIP_DECOY,
-        OBJECTIVE, UI_CLICK, VICTORY, DEFEAT
+        OBJECTIVE, UI_CLICK, VICTORY, DEFEAT;
+
+        public boolean isGunShot() {
+            return ordinal() <= SNIPER_SUPPRESSED.ordinal();
+        }
     }
 
-    private static final int SAMPLE_RATE = 22050;
+    private static final int SAMPLE_RATE = GunAudioSynth.SAMPLE_RATE;
+    private static final String CACHE_DIR_NAME = "sfx_v3";
+
     private final Context context;
     private final Object poolLock = new Object();
     private volatile SoundPool soundPool;
-    private final Map<Sfx, Integer> soundIds = new EnumMap<>(Sfx.class);
+    private final Map<Sfx, int[]> soundVariants = new EnumMap<>(Sfx.class);
+    private final Map<Sfx, AtomicInteger> variantCursor = new EnumMap<>(Sfx.class);
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean ready = false;
     private volatile boolean released = false;
@@ -44,6 +52,9 @@ public class SoundEngine {
 
     public SoundEngine(Context context) {
         this.context = context.getApplicationContext();
+        for (Sfx s : Sfx.values()) {
+            variantCursor.put(s, new AtomicInteger(0));
+        }
         executor.execute(this::generateAllSounds);
     }
 
@@ -59,14 +70,36 @@ public class SoundEngine {
         this.inCombatMusic = combat;
     }
 
+    private int variationCountFor(Sfx sfx) {
+        switch (sfx) {
+            case RIFLE:
+            case RIFLE_PULSE:
+            case SMG:
+            case SHOTGUN:
+            case SHOTGUN_AUTO:
+            case DMR:
+            case LMG:
+            case SNIPER:
+            case RAIL_SNIPER:
+            case PISTOL:
+            case FOOTSTEP:
+            case IMPACT_METAL:
+                return 3;
+            default:
+                return 1;
+        }
+    }
+
     private void generateAllSounds() {
         try {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            // Defer creation so initial SurfaceSyncGroup completes well under 1000ms.
             Thread.sleep(1100);
         } catch (InterruptedException e) {
             return;
         }
         if (released) return;
+
         SoundPool pool;
         synchronized (poolLock) {
             if (released) return;
@@ -75,51 +108,91 @@ public class SoundEngine {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
             pool = new SoundPool.Builder()
-                    .setMaxStreams(16)
+                    .setMaxStreams(24)
                     .setAudioAttributes(attrs)
                     .build();
             soundPool = pool;
         }
 
-        File cacheDir = new File(context.getCacheDir(), "sfx");
+        File cacheDir = new File(context.getCacheDir(), CACHE_DIR_NAME);
         if (!cacheDir.exists()) //noinspection ResultOfMethodCallIgnored
             cacheDir.mkdirs();
 
+        // Remove legacy low-fi sfx cache if present
+        File oldDir = new File(context.getCacheDir(), "sfx");
+        if (oldDir.isDirectory()) {
+            File[] oldFiles = oldDir.listFiles();
+            if (oldFiles != null) {
+                for (File f : oldFiles) //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+            }
+            //noinspection ResultOfMethodCallIgnored
+            oldDir.delete();
+        }
+
         for (Sfx sfx : Sfx.values()) {
             if (released) return;
-            try {
-                File wav = new File(cacheDir, sfx.name().toLowerCase() + ".wav");
-                if (!wav.exists() || wav.length() < 44) {
-                    short[] pcm = synthesize(sfx);
-                    writeWav(wav, pcm, SAMPLE_RATE);
+            int count = variationCountFor(sfx);
+            int[] ids = new int[count];
+            int loaded = 0;
+            for (int v = 0; v < count; v++) {
+                if (released) return;
+                try {
+                    File wav = new File(cacheDir, sfx.name().toLowerCase() + "_v" + v + ".wav");
+                    if (!wav.exists() || wav.length() < 44) {
+                        short[] pcm = GunAudioSynth.synthesize(sfx, v);
+                        writeWav(wav, pcm, SAMPLE_RATE);
+                    }
+                    synchronized (poolLock) {
+                        if (released || soundPool == null) return;
+                        ids[loaded++] = soundPool.load(wav.getAbsolutePath(), 1);
+                    }
+                } catch (Exception ignored) {
                 }
+            }
+            if (loaded > 0) {
+                int[] trimmed = loaded == count ? ids : java.util.Arrays.copyOf(ids, loaded);
                 synchronized (poolLock) {
-                    if (released || soundPool == null) return;
-                    int id = soundPool.load(wav.getAbsolutePath(), 1);
-                    soundIds.put(sfx, id);
+                    soundVariants.put(sfx, trimmed);
                 }
-            } catch (Exception ignored) {
+                // Flip ready right after the primary sounds are loaded so audio responds immediately.
+                if (!ready && sfx == Sfx.PISTOL) {
+                    ready = true;
+                }
             }
         }
         ready = true;
     }
 
     public void play(Sfx sfx) {
-        play(sfx, 1.0f, 1.0f, 1.0f);
+        float rate = sfx.isGunShot() ? (0.97f + (float) (Math.random() * 0.06)) : 1.0f;
+        play(sfx, 1.0f, 1.0f, rate);
     }
 
     public void play(Sfx sfx, float leftGain, float rightGain, float rate) {
         if (!ready || released) return;
-        Integer id = soundIds.get(sfx);
-        if (id == null) return;
+        int id = nextVariantId(sfx);
+        if (id == 0) return;
         float base = masterVol * (sfx == Sfx.VICTORY || sfx == Sfx.DEFEAT || sfx == Sfx.OBJECTIVE ? voiceVol : sfxVol);
         float l = Math.max(0f, Math.min(1f, leftGain * base));
         float r = Math.max(0f, Math.min(1f, rightGain * base));
         if (l < 0.01f && r < 0.01f) return;
+        int priority = sfx.isGunShot() ? 2 : (sfx == Sfx.HEADSHOT ? 3 : 1);
         synchronized (poolLock) {
             if (released || soundPool == null) return;
-            soundPool.play(id, l, r, 1, 0, Math.max(0.5f, Math.min(2.0f, rate)));
+            soundPool.play(id, l, r, priority, 0, Math.max(0.5f, Math.min(2.0f, rate)));
         }
+    }
+
+    private int nextVariantId(Sfx sfx) {
+        int[] ids;
+        synchronized (poolLock) {
+            ids = soundVariants.get(sfx);
+        }
+        if (ids == null || ids.length == 0) return 0;
+        AtomicInteger cursor = variantCursor.get(sfx);
+        int idx = cursor == null ? 0 : Math.floorMod(cursor.getAndIncrement(), ids.length);
+        return ids[idx];
     }
 
     public void playSpatial(Sfx sfx, float sx, float sy, float sz,
@@ -129,17 +202,24 @@ public class SoundEngine {
         float dz = sz - lz;
         float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > maxDist) return;
-        float atten = 1f - (dist / maxDist);
-        atten = atten * atten;
+
+        float norm = dist / maxDist;
+        // Gunfire carries farther and drops in pitch slightly at distance for outdoor depth
+        float atten = sfx.isGunShot()
+                ? (float) Math.pow(1f - norm, 1.55)
+                : (1f - norm) * (1f - norm);
 
         float rightX = (float) Math.cos(listenerYawRad);
         float rightZ = (float) -Math.sin(listenerYawRad);
         float nx = dist > 0.001f ? dx / dist : 0f;
         float nz = dist > 0.001f ? dz / dist : 0f;
         float pan = nx * rightX + nz * rightZ; // -1 left .. +1 right
-        float leftGain = atten * (pan > 0f ? 1f - pan * 0.65f : 1f);
-        float rightGain = atten * (pan < 0f ? 1f + pan * 0.65f : 1f);
-        play(sfx, leftGain, rightGain, 0.96f + (float) (Math.random() * 0.08));
+        float leftGain = atten * (pan > 0f ? 1f - pan * 0.72f : 1f);
+        float rightGain = atten * (pan < 0f ? 1f + pan * 0.72f : 1f);
+
+        float distPitch = sfx.isGunShot() ? (1.0f - norm * 0.14f) : 1.0f;
+        float randPitch = 0.96f + (float) (Math.random() * 0.08);
+        play(sfx, leftGain, rightGain, distPitch * randPitch);
     }
 
     public void startMusic() {
@@ -160,8 +240,9 @@ public class SoundEngine {
 
     private void runMusicLoop() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-        int bufSize = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        bufSize = Math.max(bufSize, SAMPLE_RATE / 4);
+        int musicRate = 22050;
+        int bufSize = AudioTrack.getMinBufferSize(musicRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        bufSize = Math.max(bufSize, musicRate / 4);
         AudioTrack track = null;
         try {
             track = new AudioTrack.Builder()
@@ -171,7 +252,7 @@ public class SoundEngine {
                             .build())
                     .setAudioFormat(new AudioFormat.Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(SAMPLE_RATE)
+                            .setSampleRate(musicRate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build())
                     .setBufferSizeInBytes(bufSize * 2)
@@ -184,9 +265,9 @@ public class SoundEngine {
             // Tactical minor progression (D2, Bb1, C2, A1)
             double[] roots = {73.42, 58.27, 65.41, 55.00};
             while (musicPlaying && !released) {
-                float vol = masterVol * musicVol * (inCombatMusic ? 0.55f : 0.72f);
+                float vol = masterVol * musicVol * (inCombatMusic ? 0.50f : 0.68f);
                 for (int i = 0; i < chunk.length; i++) {
-                    double t = (double) sampleIndex / SAMPLE_RATE;
+                    double t = (double) sampleIndex / musicRate;
                     int bar = (int) (t / 3.2) % roots.length;
                     double root = roots[bar];
                     double pulseRate = inCombatMusic ? 2.5 : 0.625;
@@ -199,7 +280,7 @@ public class SoundEngine {
                         double kick = Math.exp(-kickBeat * 14.0) * Math.sin(2.0 * Math.PI * (90.0 - kickBeat * 50.0) * kickBeat) * 0.35;
                         pad += kick;
                     }
-                    double val = pad * env * vol * 0.45;
+                    double val = pad * env * vol * 0.42;
                     int s = (int) Math.max(-32760, Math.min(32760, val * 32760));
                     chunk[i] = (short) s;
                     sampleIndex++;
@@ -217,123 +298,6 @@ public class SoundEngine {
                 }
             }
         }
-    }
-
-    private short[] synthesize(Sfx sfx) {
-        Random rnd = new Random(sfx.ordinal() * 7919L + 17L);
-        switch (sfx) {
-            case RIFLE: return gunShot(rnd, 0.14f, 180f, 70f, 0.85f);
-            case SMG: return gunShot(rnd, 0.085f, 260f, 110f, 0.68f);
-            case SHOTGUN: return gunShot(rnd, 0.26f, 120f, 42f, 1.0f);
-            case DMR: return gunShot(rnd, 0.18f, 210f, 65f, 0.92f);
-            case LMG: return gunShot(rnd, 0.15f, 155f, 55f, 0.90f);
-            case SNIPER: return gunShot(rnd, 0.34f, 160f, 38f, 1.0f);
-            case PISTOL: return gunShot(rnd, 0.10f, 290f, 125f, 0.72f);
-            case RELOAD: return metallicClick(rnd, 0.22f);
-            case FOOTSTEP: return footstep(rnd, 0.09f);
-            case HIT_MARKER: return toneSweep(0.055f, 1600f, 2200f, 0.45f);
-            case HEADSHOT: return dualChime(0.16f, 1320f, 1980f, 0.65f);
-            case IMPACT_METAL: return metallicClick(rnd, 0.09f);
-            case EQUIP_SHIELD: return toneSweep(0.28f, 260f, 620f, 0.6f);
-            case EQUIP_SCAN: return dualChime(0.32f, 760f, 1520f, 0.55f);
-            case EQUIP_HEAL: return dualChime(0.30f, 520f, 780f, 0.55f);
-            case EQUIP_DECOY: return toneSweep(0.20f, 920f, 340f, 0.55f);
-            case OBJECTIVE: return dualChime(0.35f, 660f, 990f, 0.68f);
-            case UI_CLICK: return toneSweep(0.045f, 900f, 1250f, 0.32f);
-            case VICTORY: return fanfare(true);
-            case DEFEAT: return fanfare(false);
-        }
-        return toneSweep(0.05f, 500f, 500f, 0.2f);
-    }
-
-    private short[] gunShot(Random rnd, float dur, float startHz, float endHz, float gain) {
-        int n = (int) (SAMPLE_RATE * dur);
-        short[] out = new short[n];
-        double phase = 0;
-        for (int i = 0; i < n; i++) {
-            float t = (float) i / n;
-            float env = (float) Math.exp(-t * 9.5);
-            float punchEnv = (float) Math.exp(-t * 24.0);
-            float freq = startHz + (endHz - startHz) * t;
-            phase += 2.0 * Math.PI * freq / SAMPLE_RATE;
-            double noise = (rnd.nextDouble() * 2.0 - 1.0) * env * 0.72;
-            double punch = Math.sin(phase) * punchEnv * 0.85;
-            double s = (noise + punch) * gain;
-            out[i] = (short) Math.max(-32760, Math.min(32760, s * 28000));
-        }
-        return out;
-    }
-
-    private short[] metallicClick(Random rnd, float dur) {
-        int n = (int) (SAMPLE_RATE * dur);
-        short[] out = new short[n];
-        for (int i = 0; i < n; i++) {
-            float t = (float) i / n;
-            float click1 = (float) Math.exp(-Math.abs(t - 0.15f) * 48f);
-            float click2 = (float) Math.exp(-Math.abs(t - 0.68f) * 40f);
-            double wave = Math.sin(2.0 * Math.PI * 1150f * i / SAMPLE_RATE) * 0.45
-                    + (rnd.nextDouble() * 2.0 - 1.0) * 0.55;
-            out[i] = (short) Math.max(-32760, Math.min(32760, wave * (click1 + click2) * 20000));
-        }
-        return out;
-    }
-
-    private short[] footstep(Random rnd, float dur) {
-        int n = (int) (SAMPLE_RATE * dur);
-        short[] out = new short[n];
-        for (int i = 0; i < n; i++) {
-            float t = (float) i / n;
-            float env = (float) Math.exp(-t * 20f);
-            double thud = Math.sin(2.0 * Math.PI * (95f - t * 40f) * i / SAMPLE_RATE) * 0.6;
-            double grit = (rnd.nextDouble() * 2.0 - 1.0) * 0.35;
-            out[i] = (short) Math.max(-32760, Math.min(32760, (thud + grit) * env * 13000));
-        }
-        return out;
-    }
-
-    private short[] toneSweep(float dur, float f0, float f1, float gain) {
-        int n = (int) (SAMPLE_RATE * dur);
-        short[] out = new short[n];
-        double phase = 0;
-        for (int i = 0; i < n; i++) {
-            float t = (float) i / n;
-            float env = (1f - t) * (t < 0.08f ? t / 0.08f : 1f);
-            double f = f0 + (f1 - f0) * t;
-            phase += 2.0 * Math.PI * f / SAMPLE_RATE;
-            out[i] = (short) Math.max(-32760, Math.min(32760, Math.sin(phase) * env * gain * 26000));
-        }
-        return out;
-    }
-
-    private short[] dualChime(float dur, float f0, float f1, float gain) {
-        int n = (int) (SAMPLE_RATE * dur);
-        short[] out = new short[n];
-        for (int i = 0; i < n; i++) {
-            float t = (float) i / n;
-            float freq = t < 0.42f ? f0 : f1;
-            float env = (float) Math.exp(-(t < 0.42f ? t : t - 0.42f) * 7.5);
-            double w = Math.sin(2.0 * Math.PI * freq * i / SAMPLE_RATE)
-                    + 0.3 * Math.sin(4.0 * Math.PI * freq * i / SAMPLE_RATE);
-            out[i] = (short) Math.max(-32760, Math.min(32760, w * env * gain * 18000));
-        }
-        return out;
-    }
-
-    private short[] fanfare(boolean win) {
-        float[] notes = win ? new float[]{440f, 554.37f, 659.25f, 880f}
-                : new float[]{329.63f, 293.66f, 261.63f, 220f};
-        int n = (int) (SAMPLE_RATE * 0.72f);
-        short[] out = new short[n];
-        int step = n / notes.length;
-        for (int i = 0; i < n; i++) {
-            int idx = Math.min(notes.length - 1, i / step);
-            float local = (float) (i % step) / step;
-            float env = (float) Math.exp(-local * 3.8);
-            double w = Math.sin(2.0 * Math.PI * notes[idx] * i / SAMPLE_RATE) * 0.75
-                    + Math.sin(4.0 * Math.PI * notes[idx] * i / SAMPLE_RATE) * 0.25;
-            out[i] = (short) Math.max(-32760, Math.min(32760, w * env * 19000));
-        }
-        return out;
     }
 
     private static void writeWav(File file, short[] pcm, int sampleRate) throws Exception {

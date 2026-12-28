@@ -1,0 +1,13 @@
+{
+  "name": "frontline-dedicated-server",
+  "version": "1.0.0",
+  "description": "Self-hosted Node.js dedicated game server & live web dashboard for Frontline: Mobile Ops",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "license": "MIT"
+}

@@ -1,6 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#CC4D1620" />
-    <corners android:radius="6dp" />
-    <stroke android:width="1dp" android:color="#FFFF3B5C" />
-</shape>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item android:top="2dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="8dp" />
+                    <gradient android:startColor="#EE9B1B30" android:endColor="#EE580D1B" android:angle="270" />
+                    <stroke android:width="1.5dp" android:color="#FFFF8DA1" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="8dp" />
+                    <solid android:color="#FF29070D" />
+                </shape>
+            </item>
+            <item android:bottom="2.5dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="7dp" />
+                    <gradient
+                        android:startColor="#EE872235"
+                        android:centerColor="#EE5C1523"
+                        android:endColor="#EE3D0D17"
+                        android:angle="270" />
+                    <stroke android:width="1.25dp" android:color="#FFFF4567" />
+                </shape>
+            </item>
+            <item android:left="3dp" android:right="3dp" android:top="2dp" android:bottom="24dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="5dp" />
+                    <gradient android:startColor="#38FFFFFF" android:endColor="#00FFFFFF" android:angle="270" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

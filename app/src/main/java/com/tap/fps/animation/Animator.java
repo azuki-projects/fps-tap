@@ -77,7 +77,12 @@ public final class Animator {
         p.weaponRecoilZ = lerp(p.weaponRecoilZ, TARGET.weaponRecoilZ, Math.min(1f, dt * 24f));
         p.weaponPitchDeg = lerp(p.weaponPitchDeg, TARGET.weaponPitchDeg, Math.min(1f, dt * 18f));
         p.weaponRollDeg = lerp(p.weaponRollDeg, TARGET.weaponRollDeg, blend);
-        p.reloadMagOffsetY = lerp(p.reloadMagOffsetY, TARGET.reloadMagOffsetY, blend);
+        p.weaponYawDeg = lerp(p.weaponYawDeg, TARGET.weaponYawDeg, blend);
+        p.reloadMagOffsetX = lerp(p.reloadMagOffsetX, TARGET.reloadMagOffsetX, Math.min(1f, dt * 18f));
+        p.reloadMagOffsetY = lerp(p.reloadMagOffsetY, TARGET.reloadMagOffsetY, Math.min(1f, dt * 18f));
+        p.reloadMagOffsetZ = lerp(p.reloadMagOffsetZ, TARGET.reloadMagOffsetZ, Math.min(1f, dt * 18f));
+        p.reloadMagRotDeg = lerp(p.reloadMagRotDeg, TARGET.reloadMagRotDeg, Math.min(1f, dt * 16f));
+        p.reloadBoltPull = lerp(p.reloadBoltPull, TARGET.reloadBoltPull, Math.min(1f, dt * 26f));
     }
 
     private static void buildTargetPose(Combatant c, CharacterPose t) {
@@ -104,7 +109,12 @@ public final class Animator {
         t.weaponRecoilZ = -c.recoilKick * 0.055f;
         t.weaponPitchDeg = -c.recoilKick * 4.5f;
         t.weaponRollDeg = 0f;
+        t.weaponYawDeg = 0f;
+        t.reloadMagOffsetX = 0f;
         t.reloadMagOffsetY = 0f;
+        t.reloadMagOffsetZ = 0f;
+        t.reloadMagRotDeg = 0f;
+        t.reloadBoltPull = 0f;
 
         if (c.crouched) {
             t.pelvisYOffset -= 0.34f;
@@ -156,14 +166,70 @@ public final class Animator {
                 t.leftShoulderPitchDeg = -110f;
                 t.rightShoulderPitchDeg = -52f;
                 break;
-            case RELOAD:
-                float progress = 1f - Math.max(0f, c.reloadTimer / Math.max(0.2f, c.getActiveWeapon().reloadTimeSec));
-                float dip = (float) Math.sin(progress * Math.PI);
-                t.weaponRollDeg = 28f * dip;
-                t.weaponPitchDeg = 18f * dip;
-                t.leftShoulderPitchDeg = -40f + 26f * dip;
-                t.reloadMagOffsetY = -0.22f * dip;
+            case RELOAD: {
+                float u = 1f - Math.max(0f, c.reloadTimer / Math.max(0.2f, c.getActiveWeapon().reloadTimeSec));
+                com.tap.fps.weapons.WeaponDef.WeaponClass wc = c.getActiveWeapon().weaponClass;
+                float heavyScale = (wc == com.tap.fps.weapons.WeaponDef.WeaponClass.LMG) ? 1.25f
+                        : (wc == com.tap.fps.weapons.WeaponDef.WeaponClass.SIDEARM ? 0.80f : 1.0f);
+                // Phase 1: cant & prep | Phase 2: drop mag | Phase 3: fresh mag in | Phase 4: palm slap | Phase 5: bolt/slide rack | Phase 6: settle
+                if (u < 0.16f) {
+                    float k = smooth01(u / 0.16f);
+                    t.weaponRollDeg = 34f * k * heavyScale;
+                    t.weaponPitchDeg = 16f * k;
+                    t.weaponYawDeg = -14f * k;
+                    t.leftShoulderPitchDeg = -58f + 16f * k;
+                    t.leftElbowDeg = -46f - 18f * k;
+                } else if (u < 0.36f) {
+                    float k = smooth01((u - 0.16f) / 0.20f);
+                    t.weaponRollDeg = 34f * heavyScale;
+                    t.weaponPitchDeg = 18f + 4f * k;
+                    t.weaponYawDeg = -14f;
+                    t.reloadMagOffsetY = -0.34f * k;
+                    t.reloadMagOffsetX = -0.04f * k;
+                    t.reloadMagRotDeg = 22f * k;
+                    t.leftShoulderPitchDeg = -42f + 22f * k;
+                    t.leftElbowDeg = -64f + 26f * k;
+                } else if (u < 0.62f) {
+                    float k = smooth01((u - 0.36f) / 0.26f);
+                    float up = k < 0.35f ? 0f : smooth01((k - 0.35f) / 0.65f);
+                    t.weaponRollDeg = 34f * heavyScale - 6f * up;
+                    t.weaponPitchDeg = 22f - 8f * up;
+                    t.weaponYawDeg = -14f + 4f * up;
+                    t.reloadMagOffsetY = -0.34f * (1f - up);
+                    t.reloadMagOffsetX = -0.05f * (1f - up);
+                    t.reloadMagRotDeg = 18f * (1f - up);
+                    t.leftShoulderPitchDeg = -20f - 28f * up;
+                    t.leftElbowDeg = -38f - 26f * up;
+                } else if (u < 0.72f) {
+                    float k = (u - 0.62f) / 0.10f;
+                    float bump = (float) Math.sin(k * Math.PI);
+                    t.weaponRollDeg = 28f * heavyScale - 8f * bump;
+                    t.weaponPitchDeg = 14f - 10f * bump; // crisp upward slap!
+                    t.weaponYawDeg = -10f;
+                    t.reloadMagOffsetY = 0.015f * bump;
+                    t.leftShoulderPitchDeg = -50f - 10f * bump;
+                    t.leftElbowDeg = -66f;
+                } else if (u < 0.90f) {
+                    float k = (u - 0.72f) / 0.18f;
+                    float rack = (float) Math.sin(k * Math.PI);
+                    t.weaponRollDeg = 22f * (1f - k * 0.6f);
+                    t.weaponPitchDeg = 8f - 9f * rack;
+                    t.weaponYawDeg = -10f + 8f * k;
+                    t.weaponRecoilZ = -0.032f * rack;
+                    t.reloadBoltPull = rack;
+                    t.leftShoulderPitchDeg = -62f - 14f * rack;
+                    t.leftElbowDeg = -56f + 16f * rack;
+                } else {
+                    float k = smooth01((u - 0.90f) / 0.10f);
+                    float inv = 1f - k;
+                    t.weaponRollDeg = 9f * inv;
+                    t.weaponPitchDeg = 2f * inv;
+                    t.weaponYawDeg = -2f * inv;
+                    t.leftShoulderPitchDeg = -58f;
+                    t.leftElbowDeg = -46f;
+                }
                 break;
+            }
             case HIT_REACT:
                 t.torsoPitchDeg -= 14f;
                 t.headPitchDeg -= 16f;
@@ -197,6 +263,11 @@ public final class Animator {
 
     private static boolean crossedPi(float prev, float curr) {
         return (prev < Math.PI && curr >= Math.PI) || (curr < prev);
+    }
+
+    private static float smooth01(float x) {
+        float c = Math.max(0f, Math.min(1f, x));
+        return c * c * (3f - 2f * c);
     }
 
     private static float lerp(float a, float b, float t) {

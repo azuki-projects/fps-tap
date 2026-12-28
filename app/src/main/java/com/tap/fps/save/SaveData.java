@@ -3,9 +3,11 @@ package com.tap.fps.save;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -38,7 +40,21 @@ public class SaveData {
     public final Set<String> unlockedWeapons = new HashSet<>();
     public final Set<String> unlockedAchievements = new HashSet<>();
     public GameSettings settings = new GameSettings();
+    public String lastServerIp = "10.0.2.2";
+    public int lastServerPort = 7777;
+    public final List<String> savedServers = new ArrayList<>();
     public long lastSavedMs = 0L;
+
+    public void rememberServer(String ip, int port) {
+        if (ip == null || ip.trim().isEmpty() || port < 1 || port > 65535) return;
+        String cleanIp = ip.trim();
+        lastServerIp = cleanIp;
+        lastServerPort = port;
+        String entry = cleanIp + ":" + port;
+        savedServers.remove(entry);
+        savedServers.add(0, entry);
+        while (savedServers.size() > 6) savedServers.remove(savedServers.size() - 1);
+    }
 
     public SaveData() {
         unlockedCosmetics.add("STANDARD");
@@ -135,6 +151,11 @@ public class SaveData {
         o.put("unlockedWeapons", toJsonArray(unlockedWeapons));
         o.put("unlockedAchievements", toJsonArray(unlockedAchievements));
         o.put("settings", settings.toJson());
+        o.put("lastServerIp", lastServerIp);
+        o.put("lastServerPort", lastServerPort);
+        JSONArray srvArr = new JSONArray();
+        for (String s : savedServers) srvArr.put(s);
+        o.put("savedServers", srvArr);
         return o;
     }
 
@@ -177,6 +198,15 @@ public class SaveData {
         d.unlockedWeapons.add(d.secondaryWeaponId);
         readStringSet(o.optJSONArray("unlockedAchievements"), d.unlockedAchievements);
         d.settings = GameSettings.fromJson(o.optJSONObject("settings"));
+        d.lastServerIp = o.optString("lastServerIp", "10.0.2.2");
+        d.lastServerPort = Math.max(1, Math.min(65535, o.optInt("lastServerPort", 7777)));
+        JSONArray srvArr = o.optJSONArray("savedServers");
+        if (srvArr != null) {
+            for (int i = 0; i < srvArr.length() && d.savedServers.size() < 6; i++) {
+                String entry = srvArr.optString(i, "");
+                if (!entry.isEmpty() && !d.savedServers.contains(entry)) d.savedServers.add(entry);
+            }
+        }
         return d;
     }
 

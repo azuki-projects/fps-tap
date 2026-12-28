@@ -78,6 +78,10 @@ public class PerformanceMonitor {
         dynamicScale = preset.baseRenderScale;
     }
 
+    public void syncRenderScale(float scale) {
+        dynamicScale = Math.max(0.50f, Math.min(1.0f, scale));
+    }
+
     public float getAverageFps() { return averageFps; }
     public float getAverageFrameMs() { return averageFrameMs; }
     public float getDynamicScale() { return dynamicScale; }

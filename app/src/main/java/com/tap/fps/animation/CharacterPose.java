@@ -21,7 +21,12 @@ public class CharacterPose {
     public float weaponRecoilZ = 0f;
     public float weaponPitchDeg = 0f;
     public float weaponRollDeg = 0f;
+    public float weaponYawDeg = 0f;
+    public float reloadMagOffsetX = 0f;
     public float reloadMagOffsetY = 0f;
+    public float reloadMagOffsetZ = 0f;
+    public float reloadMagRotDeg = 0f;
+    public float reloadBoltPull = 0f;
     public boolean footstepTriggered = false;
 
     public void copyFrom(CharacterPose o) {
@@ -42,6 +47,11 @@ public class CharacterPose {
         weaponRecoilZ = o.weaponRecoilZ;
         weaponPitchDeg = o.weaponPitchDeg;
         weaponRollDeg = o.weaponRollDeg;
+        weaponYawDeg = o.weaponYawDeg;
+        reloadMagOffsetX = o.reloadMagOffsetX;
         reloadMagOffsetY = o.reloadMagOffsetY;
+        reloadMagOffsetZ = o.reloadMagOffsetZ;
+        reloadMagRotDeg = o.reloadMagRotDeg;
+        reloadBoltPull = o.reloadBoltPull;
     }
 }

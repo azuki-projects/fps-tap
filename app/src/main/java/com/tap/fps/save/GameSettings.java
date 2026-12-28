@@ -29,6 +29,7 @@ public class GameSettings {
     public float screenShake = 0.55f;
     public boolean firstPersonMode = true;
     public boolean firstPersonAds = true;
+    public float baseFov = 70f; // 55 .. 95
     public boolean viewBobEnabled = true;
     public boolean hitIndicators = true;
     public boolean damageNumbers = true;
@@ -39,10 +40,31 @@ public class GameSettings {
     public boolean dynamicResolution = true;
     public float renderScaleOverride = 0.90f; // 0.50 .. 1.00
     public float drawDistanceScale = 1.0f; // 0.60 .. 1.50
+    public int textureQuality = 1; // 0=64, 1=128, 2=256
+    public boolean highPolyMeshes = true;
+    public boolean proceduralNoise = true;
+    public boolean normalMapping = true;
+    public float normalStrength = 1.0f; // 0.0 .. 2.0
+    public float aoStrength = 1.0f; // 0.0 .. 2.0
+    public boolean clearcoatEnabled = true;
+    public float clearcoatStrength = 1.0f; // 0.0 .. 1.5
     public boolean shadowsEnabled = true;
+    public boolean softShadows = true;
+    public float shadowSoftness = 1.45f; // 0.5 .. 2.5
+    public boolean planarReflections = true;
+    public float reflectionStrength = 1.0f; // 0.0 .. 1.5
+    public boolean volumetricFog = true;
+    public float fogDensityScale = 1.0f; // 0.0 .. 2.0
+    public boolean bloomEnabled = true;
+    public float bloomStrength = 0.55f; // 0.0 .. 1.5
+    public boolean motionBlurEnabled = true;
+    public float motionBlurStrength = 1.0f; // 0.0 .. 2.0
+    public boolean acesToneMapping = true;
+    public float exposure = 1.18f; // 0.6 .. 1.8
+    public boolean vignetteEnabled = true;
     public boolean weatherEnabled = true;
     public int shadowQuality = 1;
-    public int effectsQuality = 1;
+    public int effectsQuality = 1; // 0=Low, 1=Med, 2=High
 
     public float masterVolume = 0.9f;
     public float musicVolume = 0.45f;
@@ -51,6 +73,90 @@ public class GameSettings {
 
     /** Per-control custom HUD layout: key -> [dxDp, dyDp, scale] */
     public final Map<String, float[]> hudLayout = new HashMap<>();
+
+    public int getResolvedTextureSize() {
+        if (textureQuality <= 0) return 64;
+        if (textureQuality == 1) return 128;
+        return 256;
+    }
+
+    public void applyPresetDefaults(QualityPreset qp) {
+        graphicsPreset = qp;
+        shadowQuality = qp.shadowQuality;
+        shadowsEnabled = qp.shadowQuality > 0;
+        weatherEnabled = qp.weatherEnabled;
+        renderScaleOverride = qp.baseRenderScale;
+        switch (qp) {
+            case LOW:
+                textureQuality = 0;
+                highPolyMeshes = false;
+                proceduralNoise = false;
+                normalMapping = false;
+                clearcoatEnabled = false;
+                softShadows = false;
+                planarReflections = false;
+                volumetricFog = false;
+                bloomEnabled = false;
+                motionBlurEnabled = false;
+                acesToneMapping = true;
+                vignetteEnabled = false;
+                effectsQuality = 0;
+                break;
+            case MEDIUM:
+                textureQuality = 1;
+                highPolyMeshes = true;
+                proceduralNoise = true;
+                normalMapping = true;
+                clearcoatEnabled = true;
+                softShadows = true;
+                planarReflections = false;
+                volumetricFog = true;
+                bloomEnabled = true;
+                bloomStrength = 0.48f;
+                motionBlurEnabled = false;
+                acesToneMapping = true;
+                vignetteEnabled = true;
+                effectsQuality = 1;
+                break;
+            case HIGH:
+                textureQuality = 2;
+                highPolyMeshes = true;
+                proceduralNoise = true;
+                normalMapping = true;
+                clearcoatEnabled = true;
+                softShadows = true;
+                planarReflections = true;
+                volumetricFog = true;
+                bloomEnabled = true;
+                bloomStrength = 0.56f;
+                motionBlurEnabled = true;
+                acesToneMapping = true;
+                vignetteEnabled = true;
+                effectsQuality = 2;
+                break;
+            case ULTRA:
+                textureQuality = 2;
+                highPolyMeshes = true;
+                proceduralNoise = true;
+                normalMapping = true;
+                normalStrength = 1.25f;
+                clearcoatEnabled = true;
+                clearcoatStrength = 1.20f;
+                softShadows = true;
+                shadowSoftness = 1.65f;
+                planarReflections = true;
+                reflectionStrength = 1.20f;
+                volumetricFog = true;
+                bloomEnabled = true;
+                bloomStrength = 0.68f;
+                motionBlurEnabled = true;
+                motionBlurStrength = 1.15f;
+                acesToneMapping = true;
+                vignetteEnabled = true;
+                effectsQuality = 2;
+                break;
+        }
+    }
 
     public float[] getControlLayout(String key) {
         float[] v = hudLayout.get(key);
@@ -91,6 +197,7 @@ public class GameSettings {
         o.put("screenShake", screenShake);
         o.put("firstPersonMode", firstPersonMode);
         o.put("firstPersonAds", firstPersonAds);
+        o.put("baseFov", baseFov);
         o.put("viewBobEnabled", viewBobEnabled);
         o.put("hitIndicators", hitIndicators);
         o.put("damageNumbers", damageNumbers);
@@ -100,7 +207,28 @@ public class GameSettings {
         o.put("dynamicResolution", dynamicResolution);
         o.put("renderScaleOverride", renderScaleOverride);
         o.put("drawDistanceScale", drawDistanceScale);
+        o.put("textureQuality", textureQuality);
+        o.put("highPolyMeshes", highPolyMeshes);
+        o.put("proceduralNoise", proceduralNoise);
+        o.put("normalMapping", normalMapping);
+        o.put("normalStrength", normalStrength);
+        o.put("aoStrength", aoStrength);
+        o.put("clearcoatEnabled", clearcoatEnabled);
+        o.put("clearcoatStrength", clearcoatStrength);
         o.put("shadowsEnabled", shadowsEnabled);
+        o.put("softShadows", softShadows);
+        o.put("shadowSoftness", shadowSoftness);
+        o.put("planarReflections", planarReflections);
+        o.put("reflectionStrength", reflectionStrength);
+        o.put("volumetricFog", volumetricFog);
+        o.put("fogDensityScale", fogDensityScale);
+        o.put("bloomEnabled", bloomEnabled);
+        o.put("bloomStrength", bloomStrength);
+        o.put("motionBlurEnabled", motionBlurEnabled);
+        o.put("motionBlurStrength", motionBlurStrength);
+        o.put("acesToneMapping", acesToneMapping);
+        o.put("exposure", exposure);
+        o.put("vignetteEnabled", vignetteEnabled);
         o.put("weatherEnabled", weatherEnabled);
         o.put("shadowQuality", shadowQuality);
         o.put("effectsQuality", effectsQuality);
@@ -142,6 +270,7 @@ public class GameSettings {
         s.screenShake = clamp((float) o.optDouble("screenShake", 0.55), 0.0f, 1.0f);
         s.firstPersonMode = o.optBoolean("firstPersonMode", true);
         s.firstPersonAds = o.optBoolean("firstPersonAds", true);
+        s.baseFov = clamp((float) o.optDouble("baseFov", 70.0), 55f, 95f);
         s.viewBobEnabled = o.optBoolean("viewBobEnabled", true);
         s.hitIndicators = o.optBoolean("hitIndicators", true);
         s.damageNumbers = o.optBoolean("damageNumbers", true);
@@ -153,7 +282,28 @@ public class GameSettings {
         s.dynamicResolution = o.optBoolean("dynamicResolution", true);
         s.renderScaleOverride = clamp((float) o.optDouble("renderScaleOverride", 0.90), 0.50f, 1.00f);
         s.drawDistanceScale = clamp((float) o.optDouble("drawDistanceScale", 1.0), 0.60f, 1.50f);
+        s.textureQuality = clampInt(o.optInt("textureQuality", 1), 0, 2);
+        s.highPolyMeshes = o.optBoolean("highPolyMeshes", true);
+        s.proceduralNoise = o.optBoolean("proceduralNoise", true);
+        s.normalMapping = o.optBoolean("normalMapping", true);
+        s.normalStrength = clamp((float) o.optDouble("normalStrength", 1.0), 0.0f, 2.0f);
+        s.aoStrength = clamp((float) o.optDouble("aoStrength", 1.0), 0.0f, 2.0f);
+        s.clearcoatEnabled = o.optBoolean("clearcoatEnabled", true);
+        s.clearcoatStrength = clamp((float) o.optDouble("clearcoatStrength", 1.0), 0.0f, 1.5f);
         s.shadowsEnabled = o.optBoolean("shadowsEnabled", true);
+        s.softShadows = o.optBoolean("softShadows", true);
+        s.shadowSoftness = clamp((float) o.optDouble("shadowSoftness", 1.45), 0.5f, 2.5f);
+        s.planarReflections = o.optBoolean("planarReflections", true);
+        s.reflectionStrength = clamp((float) o.optDouble("reflectionStrength", 1.0), 0.0f, 1.5f);
+        s.volumetricFog = o.optBoolean("volumetricFog", true);
+        s.fogDensityScale = clamp((float) o.optDouble("fogDensityScale", 1.0), 0.0f, 2.0f);
+        s.bloomEnabled = o.optBoolean("bloomEnabled", true);
+        s.bloomStrength = clamp((float) o.optDouble("bloomStrength", 0.55), 0.0f, 1.5f);
+        s.motionBlurEnabled = o.optBoolean("motionBlurEnabled", true);
+        s.motionBlurStrength = clamp((float) o.optDouble("motionBlurStrength", 1.0), 0.0f, 2.0f);
+        s.acesToneMapping = o.optBoolean("acesToneMapping", true);
+        s.exposure = clamp((float) o.optDouble("exposure", 1.18), 0.60f, 1.80f);
+        s.vignetteEnabled = o.optBoolean("vignetteEnabled", true);
         s.weatherEnabled = o.optBoolean("weatherEnabled", true);
         s.shadowQuality = clampInt(o.optInt("shadowQuality", 1), 0, 2);
         s.effectsQuality = clampInt(o.optInt("effectsQuality", 1), 0, 2);

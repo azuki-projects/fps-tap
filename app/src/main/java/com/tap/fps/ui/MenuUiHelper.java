@@ -62,8 +62,10 @@ public final class MenuUiHelper {
         b.setAllCaps(true);
         b.setTextColor(0xFF0E151F);
         b.setTextSize(13);
+        b.setLetterSpacing(0.05f);
         b.setTypeface(null, Typeface.BOLD);
         b.setBackgroundResource(R.drawable.bg_btn_primary);
+        b.setElevation(dp(ctx, 4));
         b.setPadding(dp(ctx, 18), dp(ctx, 8), dp(ctx, 18), dp(ctx, 8));
         b.setMinimumHeight(dp(ctx, 48));
         b.setOnClickListener(v -> { if (onClick != null) onClick.run(); });
@@ -76,8 +78,10 @@ public final class MenuUiHelper {
         b.setAllCaps(true);
         b.setTextColor(ctx.getColor(R.color.text_primary));
         b.setTextSize(12);
+        b.setLetterSpacing(0.04f);
         b.setTypeface(null, Typeface.BOLD);
         b.setBackgroundResource(R.drawable.bg_btn_secondary);
+        b.setElevation(dp(ctx, 2));
         b.setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8));
         b.setMinimumHeight(dp(ctx, 48));
         b.setOnClickListener(v -> { if (onClick != null) onClick.run(); });
@@ -90,8 +94,10 @@ public final class MenuUiHelper {
         b.setAllCaps(true);
         b.setTextColor(0xFFFFFFFF);
         b.setTextSize(12);
+        b.setLetterSpacing(0.05f);
         b.setTypeface(null, Typeface.BOLD);
         b.setBackgroundResource(R.drawable.bg_btn_danger);
+        b.setElevation(dp(ctx, 3));
         b.setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8));
         b.setMinimumHeight(dp(ctx, 48));
         b.setOnClickListener(v -> { if (onClick != null) onClick.run(); });
@@ -129,6 +135,11 @@ public final class MenuUiHelper {
 
     public static View addSliderRow(Context ctx, String title, int max, int current,
                                     String suffix, SliderChanged cb) {
+        return addSliderRow(ctx, title, 0, max, current, suffix, cb);
+    }
+
+    public static View addSliderRow(Context ctx, String title, int min, int max, int current,
+                                    String suffix, SliderChanged cb) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -138,21 +149,23 @@ public final class MenuUiHelper {
         lbl.setLayoutParams(new LinearLayout.LayoutParams(dp(ctx, 190), ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(lbl);
 
+        int clamped = Math.max(min, Math.min(max, current));
         SeekBar sb = new SeekBar(ctx);
-        sb.setMax(max);
-        sb.setProgress(Math.max(0, Math.min(max, current)));
+        sb.setMax(Math.max(1, max - min));
+        sb.setProgress(clamped - min);
         sb.setLayoutParams(new LinearLayout.LayoutParams(0, dp(ctx, 40), 1f));
         row.addView(sb);
 
-        TextView val = label(ctx, current + suffix, R.color.accent_amber, 12, true);
+        TextView val = label(ctx, clamped + suffix, R.color.accent_amber, 12, true);
         val.setGravity(Gravity.END);
         val.setLayoutParams(new LinearLayout.LayoutParams(dp(ctx, 64), ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(val);
 
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                val.setText(progress + suffix);
-                if (fromUser) cb.onChanged(progress);
+                int v = min + progress;
+                val.setText(v + suffix);
+                if (fromUser) cb.onChanged(v);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}

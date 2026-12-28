@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Frontline Dedicated Server — Status</title>
+<style>
+  :root {
+    --bg: #080c12;
+    --panel: #111824;
+    --border: #263449;
+    --amber: #ffb300;
+    --cyan: #00d4ff;
+    --green: #2ee67a;
+    --red: #ff5252;
+    --text: #eef3fb;
+    --muted: #8ea0b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at top, #132033 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .hero {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+    background: linear-gradient(135deg, #162235 0%, #0e1622 100%);
+    border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 13px; letter-spacing: 0.08em;
+    background: rgba(46,230,122,0.14); color: var(--green); border: 1px solid rgba(46,230,122,0.45);
+  }
+  .badge.off { background: rgba(255,82,82,0.14); color: var(--red); border-color: rgba(255,82,82,0.45); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+  h1 { font-size: 24px; color: var(--amber); letter-spacing: 0.04em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .stat .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat .v { color: var(--cyan); font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+  @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card h2 { font-size: 14px; color: var(--amber); text-transform: uppercase; letter-spacing: 0.08em; }
+  .player {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 12px; background: #0c121b; border: 1px solid #1e2a3c; border-radius: 8px;
+  }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 6px; }
+  .alpha { color: #38bdf8; } .bravo { color: #fb7185; }
+  .admin { background: rgba(255,179,0,0.2); color: var(--amber); border: 1px solid rgba(255,179,0,0.45); }
+  .ready { background: rgba(46,230,122,0.16); color: var(--green); }
+  .chat { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .msg { font-size: 13px; line-height: 1.35; padding: 6px 9px; background: #0c121b; border-radius: 6px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select, button {
+    background: #0c121b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px;
+  }
+  button { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  button.primary { background: linear-gradient(180deg, #ffd149, #f59e0b); color: #0b111a; border: none; }
+  button.danger { background: linear-gradient(180deg, #ff6b6b, #dc2626); color: #fff; border: none; }
+  button.kick { padding: 4px 8px; font-size: 11px; }
+  .motd { font-size: 13px; color: var(--muted); font-style: italic; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1 id="serverName">Frontline Dedicated Server</h1>
+      <div class="sub" id="serverEndpoint">Connecting to server status...</div>
+      <div class="motd" id="motd"></div>
+    </div>
+    <div id="statusBadge" class="badge off"><span class="dot"></span><span id="statusText">CHECKING...</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="stat"><div class="k">Room Phase</div><div class="v" id="phase">—</div></div>
+    <div class="stat"><div class="k">Players Connected</div><div class="v" id="playerCount">0 / 0</div></div>
+    <div class="stat"><div class="k">Map / Mode</div><div class="v" id="mapMode">—</div></div>
+    <div class="stat"><div class="k">Uptime</div><div class="v" id="uptime">0s</div></div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Waiting Room & Match Roster</h2>
+      <div id="roster"></div>
+    </div>
+    <div class="card">
+      <h2>Live Lobby Feed & Chat</h2>
+      <div id="chat" class="chat"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Host / Admin Control Panel</h2>
+    <div id="adminLogin" class="row">
+      <input id="adminPass" type="password" placeholder="Enter adminPass from config.json" style="flex:1;min-width:200px;" />
+      <button class="primary" onclick="adminLogin()">Authenticate as Host</button>
+    </div>
+    <div id="adminError" style="color:var(--red);font-size:12px;"></div>
+    <div id="adminPanel" class="hidden" style="display:none;flex-direction:column;gap:10px;">
+      <div class="row">
+        <input id="cfgName" placeholder="Server Name" style="flex:1;" />
+        <select id="cfgMap">
+          <option value="COASTAL_TOWN">COASTAL_TOWN</option>
+          <option value="DESERT_OUTPOST">DESERT_OUTPOST</option>
+          <option value="METRO_RUINS">METRO_RUINS</option>
+          <option value="HIGHLAND_FORT">HIGHLAND_FORT</option>
+          <option value="HARBOR_YARD">HARBOR_YARD</option>
+        </select>
+        <select id="cfgMode">
+          <option value="TEAM_ELIMINATION">TEAM_ELIMINATION</option>
+          <option value="CAPTURE_POINTS">CAPTURE_POINTS</option>
+          <option value="HOLD_ZONE">HOLD_ZONE</option>
+          <option value="ESCORT">ESCORT</option>
+          <option value="FREE_FOR_ALL">FREE_FOR_ALL</option>
+          <option value="SURVIVAL">SURVIVAL</option>
+          <option value="DUEL_1V1">DUEL_1V1</option>
+        </select>
+        <input id="cfgBots" type="number" min="0" max="10" placeholder="Bots" style="width:82px;" />
+        <button class="primary" onclick="saveConfig()">Save Config</button>
+      </div>
+      <div class="row">
+        <input id="announceMsg" placeholder="Broadcast announcement to waiting room..." style="flex:1;" />
+        <button onclick="sendBroadcast()">Announce</button>
+      </div>
+      <div class="row">
+        <button class="primary" onclick="adminAction('/api/admin/start', {immediate:false})">Start (5s Countdown)</button>
+        <button class="primary" onclick="adminAction('/api/admin/start', {immediate:true})">Force Start Now</button>
+        <button onclick="adminAction('/api/admin/balance', {})">Balance Teams</button>
+        <button class="danger" onclick="adminAction('/api/admin/return_lobby', {})">Return to Waiting Room</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let adminToken = '';
+
+function fmtUptime(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (h ? h + 'h ' : '') + (m ? m + 'm ' : '') + sec + 's';
+}
+
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+function makeEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/room/state', { cache: 'no-store' });
+    const d = await res.json();
+    const badge = document.getElementById('statusBadge');
+    badge.className = 'badge';
+    document.getElementById('statusText').textContent = 'SERVER ONLINE';
+    document.getElementById('serverName').textContent = d.serverName;
+    document.getElementById('serverEndpoint').textContent = location.hostname + ':' + d.port + '  •  Match #' + d.matchSeq;
+    document.getElementById('motd').textContent = d.motd || '';
+    document.getElementById('phase').textContent = d.phase === 'COUNTDOWN' ? ('STARTING IN ' + d.countdownSec + 's') : d.phase;
+    document.getElementById('playerCount').textContent = d.playerCount + ' / ' + d.maxPlayers + ' (+' + d.botCount + ' bots)';
+    document.getElementById('mapMode').textContent = d.mapId + ' • ' + d.mode;
+    document.getElementById('uptime').textContent = fmtUptime(d.uptimeSec);
+
+    const roster = document.getElementById('roster');
+    clear(roster);
+    if (!d.players.length) {
+      roster.appendChild(makeEl('div', 'sub', 'Waiting room is empty. Join from Frontline: Mobile Ops using this server IP and port.'));
+    } else {
+      d.players.forEach(p => {
+        const row = makeEl('div', 'player');
+        const left = makeEl('div');
+        left.appendChild(makeEl('span', p.team === 0 ? 'alpha' : 'bravo', (p.team === 0 ? '[ALPHA] ' : '[BRAVO] ') + p.name));
+        if (p.isAdmin) left.appendChild(makeEl('span', 'tag admin', 'HOST'));
+        if (p.ready) left.appendChild(makeEl('span', 'tag ready', 'READY'));
+        row.appendChild(left);
+        const right = makeEl('div');
+        right.appendChild(makeEl('span', 'sub', 'K ' + p.kills + ' / D ' + p.deaths + ' '));
+        if (adminToken) {
+          const kb = makeEl('button', 'danger kick', 'Kick');
+          kb.onclick = () => adminAction('/api/admin/kick', { targetId: p.id });
+          right.appendChild(kb);
+        }
+        row.appendChild(right);
+        roster.appendChild(row);
+      });
+    }
+
+    const chat = document.getElementById('chat');
+    clear(chat);
+    d.chat.forEach(c => {
+      const m = makeEl('div', 'msg');
+      const roleColor = c.role === 'ADMIN' ? 'var(--amber)' : (c.role === 'SYSTEM' ? 'var(--cyan)' : 'var(--text)');
+      const hdr = makeEl('span');
+      hdr.style.color = roleColor;
+      hdr.style.fontWeight = '700';
+      hdr.textContent = '[' + c.time + '] ' + c.sender + ': ';
+      m.appendChild(hdr);
+      m.appendChild(document.createTextNode(c.text));
+      chat.appendChild(m);
+    });
+    chat.scrollTop = chat.scrollHeight;
+  } catch (e) {
+    const badge = document.getElementById('statusBadge');
+    badge.className = 'badge off';
+    document.getElementById('statusText').textContent = 'SERVER OFFLINE';
+  }
+}
+
+async function adminLogin() {
+  const pass = document.getElementById('adminPass').value;
+  const errEl = document.getElementById('adminError');
+  errEl.textContent = '';
+  const res = await fetch('/api/admin/auth', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ adminPass: pass })
+  });
+  const d = await res.json();
+  if (!d.ok) { errEl.textContent = d.error || 'Authentication failed'; return; }
+  adminToken = d.adminToken;
+  document.getElementById('adminLogin').style.display = 'none';
+  document.getElementById('adminPanel').style.display = 'flex';
+  document.getElementById('cfgName').value = d.status.serverName;
+  document.getElementById('cfgMap').value = d.status.mapId;
+  document.getElementById('cfgMode').value = d.status.mode;
+  document.getElementById('cfgBots').value = d.status.botCount;
+  refresh();
+}
+
+async function saveConfig() {
+  await adminAction('/api/admin/config', {
+    serverName: document.getElementById('cfgName').value,
+    mapId: document.getElementById('cfgMap').value,
+    mode: document.getElementById('cfgMode').value,
+    botCount: Number(document.getElementById('cfgBots').value || 0)
+  });
+}
+
+async function sendBroadcast() {
+  const msg = document.getElementById('announceMsg').value.trim();
+  if (!msg) return;
+  await adminAction('/api/admin/broadcast', { message: msg });
+  document.getElementById('announceMsg').value = '';
+}
+
+async function adminAction(path, body) {
+  await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...body, adminToken })
+  });
+  refresh();
+}
+
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

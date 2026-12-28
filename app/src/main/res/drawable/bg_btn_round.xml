@@ -1,5 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="#99101924" />
-    <stroke android:width="1.5dp" android:color="#CC00D4FF" />
-</shape>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pressed HUD button: energized amber-cyan glow -->
+    <item android:state_pressed="true">
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <gradient
+                        android:type="radial"
+                        android:gradientRadius="42dp"
+                        android:startColor="#EE00B8E6"
+                        android:endColor="#CC0A2233" />
+                    <stroke android:width="2dp" android:color="#FFFFFFFF" />
+                </shape>
+            </item>
+            <item android:left="4dp" android:top="4dp" android:right="4dp" android:bottom="4dp">
+                <shape android:shape="oval">
+                    <stroke android:width="1dp" android:color="#99FFFFFF" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <!-- Default HUD round button: machined anodized bezel with radial core & glass sheen -->
+    <item>
+        <layer-list>
+            <!-- Soft dark outer drop ring -->
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="#55000000" />
+                </shape>
+            </item>
+            <!-- Outer brushed metallic bevel ring -->
+            <item android:left="1.5dp" android:top="1.5dp" android:right="1.5dp" android:bottom="2.5dp">
+                <shape android:shape="oval">
+                    <gradient
+                        android:type="linear"
+                        android:angle="315"
+                        android:startColor="#CC476785"
+                        android:centerColor="#BB1A2A3B"
+                        android:endColor="#CC09121C" />
+                    <stroke android:width="1.5dp" android:color="#E000D4FF" />
+                </shape>
+            </item>
+            <!-- Recessed dark carbon face -->
+            <item android:left="5dp" android:top="5dp" android:right="5dp" android:bottom="6dp">
+                <shape android:shape="oval">
+                    <gradient
+                        android:type="radial"
+                        android:gradientRadius="36dp"
+                        android:startColor="#D8213244"
+                        android:endColor="#E80D1621" />
+                    <stroke android:width="0.75dp" android:color="#5582E8FF" />
+                </shape>
+            </item>
+            <!-- Top specular glass arc highlight -->
+            <item android:left="8dp" android:top="4dp" android:right="8dp" android:bottom="24dp">
+                <shape android:shape="oval">
+                    <gradient
+                        android:startColor="#48FFFFFF"
+                        android:endColor="#00FFFFFF"
+                        android:angle="270" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>
